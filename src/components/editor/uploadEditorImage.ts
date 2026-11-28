@@ -1,4 +1,4 @@
-import { uploadMedia } from "@/components/Dashboard/MediaLibrary/api";
+import { uploadMedia } from "@/lib/media/api";
 
 /** The subset of editor upload config the client needs for pre-flight UX. */
 export interface EditorUploadLimits {

@@ -10,14 +10,9 @@ import {
     Chip,
     Stack,
 } from "@mui/material";
-import { MediaItemComponentProps } from "./types";
-import {
-    formatFileSize,
-    getFileIcon,
-    getThumbnailUrl,
-    getMediaTypeColor,
-    isImage,
-} from "./utils";
+import { MediaItemComponentProps } from "@/types/media";
+import { formatFileSize, getThumbnailUrl, isImage } from "@/lib/media/format";
+import { getFileIcon, getMediaTypeColor } from "./muiUtils";
 
 /**
  * Grid view item component for media library

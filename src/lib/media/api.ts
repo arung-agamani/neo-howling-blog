@@ -17,13 +17,13 @@ import type {
     ProcessUploadParams,
     ProcessUploadResponse,
     PostProcessingOperation,
-} from "./types";
+} from "@/types/media";
 import {
     rewriteMediaItemToCDN,
     rewriteMediaItemsToCDN,
     rewriteVariantUrlToCDN,
     getCDNConfig,
-} from "./cdn-config";
+} from "./cdn";
 
 const API_BASE = "/api/v1/media";
 
@@ -487,76 +487,4 @@ export async function getMediaStats(
         : `${API_BASE}/stats`;
 
     return apiFetch(url);
-}
-
-/**
- * Download a media file
- */
-export function downloadMedia(item: MediaItem): void {
-    const link = document.createElement("a");
-    link.href = item.url;
-    link.download = item.filename;
-    link.target = "_blank";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-}
-
-/**
- * Copy media URL to clipboard
- */
-export async function copyMediaUrl(url: string): Promise<boolean> {
-    try {
-        await navigator.clipboard.writeText(url);
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-/**
- * Get the thumbnail URL for a media item
- * Returns the thumbnail variant URL if available, otherwise the original URL
- */
-export function getThumbnailUrl(item: MediaItem): string {
-    const thumbnail = item.variants.find((v) => v.name === "thumbnail");
-    return thumbnail?.url || item.url;
-}
-
-/**
- * Get variant by name
- */
-export function getVariantByName(
-    item: MediaItem,
-    name: string,
-): MediaVariant | undefined {
-    return item.variants.find((v) => v.name === name);
-}
-
-/**
- * Check if the media item is an image
- */
-export function isImage(item: MediaItem): boolean {
-    return item.type === "Image";
-}
-
-/**
- * Check if the media item is a video
- */
-export function isVideo(item: MediaItem): boolean {
-    return item.type === "Video";
-}
-
-/**
- * Check if the media item is an audio file
- */
-export function isAudio(item: MediaItem): boolean {
-    return item.type === "Audio";
-}
-
-/**
- * Check if the media item is a document
- */
-export function isDocument(item: MediaItem): boolean {
-    return item.type === "Document";
 }

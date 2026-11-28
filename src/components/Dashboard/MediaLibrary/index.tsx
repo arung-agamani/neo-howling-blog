@@ -56,9 +56,9 @@ import { MediaListItem } from "./MediaListItem";
 import { MediaDetailPanel } from "./MediaDetailPanel";
 import { UploadConfirmDialog } from "./UploadConfirmDialog";
 import { MediaCropper } from "./MediaCropper";
-import { getAcceptedFileTypes } from "./utils";
-import type { MediaLibraryProps, FilterType } from "./types";
-import { useMediaLibrary } from "./useMediaLibrary";
+import { getAcceptedFileTypes } from "@/lib/media/validation";
+import type { MediaLibraryProps, FilterType } from "@/types/media";
+import { useMediaLibrary } from "@/hooks/media/useMediaLibrary";
 
 /**
  * Main Media Library Component

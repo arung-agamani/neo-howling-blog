@@ -41,15 +41,11 @@ import {
     DeleteOutline,
     ExpandMore,
 } from "@mui/icons-material";
-import { formatFileSize, getAcceptedFileTypes } from "./utils";
+import { formatFileSize } from "@/lib/media/format";
+import { getAcceptedFileTypes } from "@/lib/media/validation";
 import { PostProcessingBuilder } from "./PostProcessingBuilder";
-import { usePostProcessingPresets } from "./usePostProcessingPresets";
-import type { PostProcessingOperation } from "./types";
-
-export interface FileWithOptions {
-    file: File;
-    options: UploadOptions;
-}
+import { useMediaPresets } from "@/hooks/media/useMediaPresets";
+import type { FileWithOptions, PostProcessingOperation, UploadOptions } from "@/types/media";
 
 interface UploadConfirmDialogProps {
     open: boolean;
@@ -60,17 +56,6 @@ interface UploadConfirmDialogProps {
 
 interface InternalFile extends File {
     _id: string;
-}
-
-export interface UploadOptions {
-    title?: string;
-    altText?: string;
-    caption?: string;
-    description?: string;
-    folder?: string;
-    tags?: string[];
-    generateThumbnail?: boolean;
-    postProcessings?: PostProcessingOperation[];
 }
 
 interface FileUploadConfig {
@@ -115,7 +100,7 @@ export const UploadConfirmDialog: React.FC<UploadConfirmDialogProps> = ({
         savePreset,
         deletePreset,
         setDefaultPreset,
-    } = usePostProcessingPresets();
+    } = useMediaPresets();
 
     const {
         register,

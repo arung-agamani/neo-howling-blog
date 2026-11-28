@@ -54,7 +54,7 @@ import type {
     CompressOperation,
     ConvertFormatOperation,
     PostProcessingPreset,
-} from "./types";
+} from "@/types/media";
 
 export interface PostProcessingBuilderProps {
     operations: PostProcessingOperation[];

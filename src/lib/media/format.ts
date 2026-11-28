@@ -1,15 +1,7 @@
-import {
-    Image as ImageIcon,
-    VideoFile,
-    AudioFile,
-    Description,
-    InsertDriveFile,
-    Archive,
-} from "@mui/icons-material";
-import type { MediaItem, MediaType, MediaVariant, VariantInfo } from "./types";
+import type { MediaItem, MediaType, MediaVariant, VariantInfo } from "@/types/media";
 
 /**
- * Format bytes to human-readable file size
+ * Format bytes to human-readable file size.
  */
 export const formatFileSize = (bytes: number): string => {
     if (bytes === 0) return "0 Bytes";
@@ -20,7 +12,7 @@ export const formatFileSize = (bytes: number): string => {
 };
 
 /**
- * Format date string to readable format
+ * Format date string to a readable timestamp.
  */
 export const formatDate = (dateString: string): string => {
     const date = new Date(dateString);
@@ -34,7 +26,7 @@ export const formatDate = (dateString: string): string => {
 };
 
 /**
- * Format date to relative time (e.g., "2 hours ago")
+ * Format date to relative time (e.g. "2 hours ago").
  */
 export const formatRelativeTime = (dateString: string): string => {
     const date = new Date(dateString);
@@ -53,27 +45,7 @@ export const formatRelativeTime = (dateString: string): string => {
 };
 
 /**
- * Get the appropriate icon component for a media type
- */
-export const getFileIcon = (type: MediaType) => {
-    switch (type) {
-        case "Image":
-            return ImageIcon;
-        case "Video":
-            return VideoFile;
-        case "Audio":
-            return AudioFile;
-        case "Document":
-            return Description;
-        case "Archive":
-            return Archive;
-        default:
-            return InsertDriveFile;
-    }
-};
-
-/**
- * Get human-readable label for media type
+ * Human-readable label for a media type.
  */
 export const getMediaTypeLabel = (type: MediaType): string => {
     switch (type) {
@@ -93,55 +65,32 @@ export const getMediaTypeLabel = (type: MediaType): string => {
 };
 
 /**
- * Get color for media type (for badges/chips)
- */
-export const getMediaTypeColor = (
-    type: MediaType,
-): "primary" | "secondary" | "success" | "warning" | "error" | "info" => {
-    switch (type) {
-        case "Image":
-            return "primary";
-        case "Video":
-            return "secondary";
-        case "Audio":
-            return "success";
-        case "Document":
-            return "warning";
-        case "Archive":
-            return "info";
-        default:
-            return "info";
-    }
-};
-
-/**
- * Get thumbnail URL for a media item
- * Returns thumbnail variant if available, otherwise the original URL
+ * Thumbnail URL for a media item, falling back to the original image.
  */
 export const getThumbnailUrl = (item: MediaItem): string => {
     if (item.type !== "Image") return "";
 
-    const thumbnail = item.variants.find((v) => v.name === "thumbnail");
+    const thumbnail = item.variants.find((variant) => variant.name === "thumbnail");
     if (thumbnail) return thumbnail.url;
 
-    const medium = item.variants.find((v) => v.name === "medium");
+    const medium = item.variants.find((variant) => variant.name === "medium");
     if (medium) return medium.url;
 
     return item.url;
 };
 
 /**
- * Get variant by name
+ * Find a variant by name.
  */
 export const getVariantByName = (
     item: MediaItem,
     name: string,
 ): MediaVariant | undefined => {
-    return item.variants.find((v) => v.name === name);
+    return item.variants.find((variant) => variant.name === name);
 };
 
 /**
- * Format variant name to human-readable label
+ * Human-readable label for a variant name.
  */
 export const formatVariantName = (name: string): string => {
     const labels: Record<string, string> = {
@@ -155,7 +104,7 @@ export const formatVariantName = (name: string): string => {
 };
 
 /**
- * Get variant info for display
+ * Display information for a variant.
  */
 export const getVariantInfo = (variant: MediaVariant): VariantInfo => {
     const dimensions =
@@ -173,14 +122,14 @@ export const getVariantInfo = (variant: MediaVariant): VariantInfo => {
 };
 
 /**
- * Get all variants with info for display
+ * Display information for all variants of an item.
  */
 export const getVariantsInfo = (item: MediaItem): VariantInfo[] => {
     return item.variants.map(getVariantInfo);
 };
 
 /**
- * Format dimensions string
+ * Format an item's dimensions.
  */
 export const formatDimensions = (item: MediaItem): string => {
     if (item.width && item.height) {
@@ -190,7 +139,7 @@ export const formatDimensions = (item: MediaItem): string => {
 };
 
 /**
- * Format duration for video/audio
+ * Format a duration in seconds as `m:ss` or `h:mm:ss`.
  */
 export const formatDuration = (seconds?: number): string => {
     if (!seconds) return "Unknown";
@@ -205,41 +154,29 @@ export const formatDuration = (seconds?: number): string => {
     return `${mins}:${secs.toString().padStart(2, "0")}`;
 };
 
-/**
- * Check if item is an image
- */
 export const isImage = (item: MediaItem): boolean => item.type === "Image";
 
-/**
- * Check if item is a video
- */
 export const isVideo = (item: MediaItem): boolean => item.type === "Video";
 
-/**
- * Check if item is an audio file
- */
 export const isAudio = (item: MediaItem): boolean => item.type === "Audio";
 
-/**
- * Check if item is a document
- */
 export const isDocument = (item: MediaItem): boolean =>
     item.type === "Document";
 
 /**
- * Check if item supports image processing (resize, optimize, convert)
+ * Whether the item supports resize/optimize/convert.
  */
 export const supportsImageProcessing = (item: MediaItem): boolean =>
     item.type === "Image";
 
 /**
- * Check if item supports variants
+ * Whether the item supports generated variants.
  */
 export const supportsVariants = (item: MediaItem): boolean =>
     item.type === "Image";
 
 /**
- * Get file extension from filename
+ * Uppercase file extension, without the dot.
  */
 export const getFileExtension = (filename: string): string => {
     const parts = filename.split(".");
@@ -247,7 +184,7 @@ export const getFileExtension = (filename: string): string => {
 };
 
 /**
- * Truncate filename if too long
+ * Truncate a filename while keeping its extension.
  */
 export const truncateFilename = (
     filename: string,
@@ -257,13 +194,13 @@ export const truncateFilename = (
 
     const ext = getFileExtension(filename);
     const nameWithoutExt = filename.slice(0, filename.lastIndexOf("."));
-    const truncatedLength = maxLength - ext.length - 4; // 4 for "..." and "."
+    const truncatedLength = maxLength - ext.length - 4;
 
     return `${nameWithoutExt.slice(0, truncatedLength)}...${ext ? `.${ext}` : ""}`;
 };
 
 /**
- * Convert filter type for API
+ * Convert the UI filter value to the value expected by the API.
  */
 export const filterTypeToApiType = (filter: string): string | undefined => {
     if (filter === "all") return undefined;
@@ -271,7 +208,7 @@ export const filterTypeToApiType = (filter: string): string | undefined => {
 };
 
 /**
- * Generate a slug from a string
+ * Generate a URL-safe slug from a string.
  */
 export const generateSlug = (text: string): string => {
     return text
@@ -281,14 +218,13 @@ export const generateSlug = (text: string): string => {
 };
 
 /**
- * Copy text to clipboard
+ * Copy text to the clipboard, with a legacy fallback.
  */
 export const copyToClipboard = async (text: string): Promise<boolean> => {
     try {
         await navigator.clipboard.writeText(text);
         return true;
     } catch {
-        // Fallback for older browsers
         const textArea = document.createElement("textarea");
         textArea.value = text;
         textArea.style.position = "fixed";
@@ -307,7 +243,7 @@ export const copyToClipboard = async (text: string): Promise<boolean> => {
 };
 
 /**
- * Download a file from URL
+ * Trigger a browser download for a URL.
  */
 export const downloadFile = (url: string, filename: string): void => {
     const link = document.createElement("a");
@@ -317,61 +253,4 @@ export const downloadFile = (url: string, filename: string): void => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-};
-
-/**
- * Get accepted file types for upload input
- */
-export const getAcceptedFileTypes = (): string => {
-    return [
-        // Images
-        "image/jpeg",
-        "image/png",
-        "image/gif",
-        "image/webp",
-        "image/svg+xml",
-        // Videos
-        "video/mp4",
-        "video/webm",
-        "video/ogg",
-        // Audio
-        "audio/mpeg",
-        "audio/wav",
-        "audio/ogg",
-        "audio/webm",
-        // Documents
-        "application/pdf",
-        "application/msword",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "application/vnd.ms-excel",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        // Archives
-        "application/zip",
-        "application/x-rar-compressed",
-        "application/x-tar",
-        "application/gzip",
-    ].join(",");
-};
-
-/**
- * Validate file size (max 50MB by default)
- */
-export const validateFileSize = (
-    file: File,
-    maxSizeMB: number = 50,
-): boolean => {
-    return file.size <= maxSizeMB * 1024 * 1024;
-};
-
-/**
- * Get error message for file validation
- */
-export const getFileValidationError = (
-    file: File,
-    maxSizeMB: number = 50,
-): string | null => {
-    if (!validateFileSize(file, maxSizeMB)) {
-        return `File size exceeds ${maxSizeMB}MB limit`;
-    }
-    return null;
 };

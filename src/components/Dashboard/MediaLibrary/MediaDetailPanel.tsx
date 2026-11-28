@@ -48,21 +48,21 @@ import {
     VariantPreset,
     ResizeFit,
     ImageFormat,
-} from "./types";
+} from "@/types/media";
 import {
-    formatFileSize,
+    copyToClipboard,
+    downloadFile,
     formatDate,
-    getFileIcon,
     formatDimensions,
     formatDuration,
+    formatFileSize,
+    formatVariantName,
     getVariantsInfo,
     isImage,
     supportsImageProcessing,
     supportsVariants,
-    copyToClipboard,
-    downloadFile,
-    formatVariantName,
-} from "./utils";
+} from "@/lib/media/format";
+import { getFileIcon } from "./muiUtils";
 
 /**
  * Helper component for displaying info rows in the detail panel

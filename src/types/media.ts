@@ -139,6 +139,25 @@ export interface MediaUploadParams {
     generateVariants?: boolean;
 }
 
+/**
+ * Per-file options collected by the upload confirmation dialog.
+ */
+export interface UploadOptions {
+    title?: string;
+    altText?: string;
+    caption?: string;
+    description?: string;
+    folder?: string;
+    tags?: string[];
+    generateThumbnail?: boolean;
+    postProcessings?: PostProcessingOperation[];
+}
+
+export interface FileWithOptions {
+    file: File;
+    options: UploadOptions;
+}
+
 // Upload status enum matching Prisma schema
 export type UploadStatus =
     | "Pending"

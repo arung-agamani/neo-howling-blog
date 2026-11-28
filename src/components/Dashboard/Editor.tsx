@@ -13,8 +13,8 @@ import {
     initiateUpload,
     uploadToPresignedUrl,
     processUpload,
-} from "@/components/Dashboard/MediaLibrary/api";
-import type { PostProcessingOperation } from "@/components/Dashboard/MediaLibrary/types";
+} from "@/lib/media/api";
+import type { PostProcessingOperation } from "@/types/media";
 
 interface Props {
     page: PostMetadata;

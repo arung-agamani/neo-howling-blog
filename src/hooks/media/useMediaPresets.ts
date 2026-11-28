@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import axios from "@/utils/axios";
+import { put } from "@/lib/ky/client";
 import type {
     PostProcessingOperation,
     PostProcessingPreset,
     PostProcessingPresetsConfig,
     ConfigApiResponse,
-} from "./types";
-import { POST_PROCESSING_PRESETS_CONFIG_KEY } from "./types";
+} from "@/types/media";
+import { POST_PROCESSING_PRESETS_CONFIG_KEY } from "@/types/media";
 
 interface UsePostProcessingPresetsReturn {
     /** Whether presets are available (API is accessible and loaded) */
@@ -50,7 +50,7 @@ const DEFAULT_PRESETS_CONFIG: PostProcessingPresetsConfig = {
  * Hook for managing post-processing presets via the config API.
  * Provides graceful fallback if the API is not available.
  */
-export function usePostProcessingPresets(): UsePostProcessingPresetsReturn {
+export function useMediaPresets(): UsePostProcessingPresetsReturn {
     const [isAvailable, setIsAvailable] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -65,15 +65,27 @@ export function usePostProcessingPresets(): UsePostProcessingPresetsReturn {
         setError(null);
 
         try {
-            const response = await axios.get<ConfigApiResponse>(
+            const response = await fetch(
                 `/api/v1/config?key=${encodeURIComponent(POST_PROCESSING_PRESETS_CONFIG_KEY)}`,
-                { withCredentials: true },
+                { credentials: "include", cache: "no-store" },
             );
 
-            if (response.data.success && response.data.data) {
+            if (response.status === 404) {
+                // The presets config does not exist yet; presets are optional.
+                setPresetsConfig(DEFAULT_PRESETS_CONFIG);
+                setIsAvailable(true);
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error(`Failed to load presets (${response.status})`);
+            }
+
+            const payload = (await response.json()) as ConfigApiResponse;
+            if (payload.success && payload.data) {
                 try {
                     const parsed = JSON.parse(
-                        response.data.data.value,
+                        payload.data.value,
                     ) as PostProcessingPresetsConfig;
                     setPresetsConfig(parsed);
                     setIsAvailable(true);
@@ -86,21 +98,12 @@ export function usePostProcessingPresets(): UsePostProcessingPresetsReturn {
                     setIsAvailable(true);
                 }
             }
-        } catch (err: any) {
-            // 404 means config doesn't exist yet, which is fine
-            if (err.response?.status === 404) {
-                setPresetsConfig(DEFAULT_PRESETS_CONFIG);
-                setIsAvailable(true);
-            } else if (err.response?.status === 401) {
-                // Unauthorized - API is available but user can't access
-                setIsAvailable(false);
-                setError("Unauthorized to access presets");
-            } else {
-                // Other errors - API might not be available
-                console.warn("Failed to fetch presets:", err.message);
-                setIsAvailable(false);
-                setError(err.message || "Failed to fetch presets");
-            }
+        } catch (error: unknown) {
+            const message =
+                error instanceof Error ? error.message : "Unknown error";
+            console.warn("Failed to fetch presets:", message);
+            setIsAvailable(false);
+            setError(message);
         } finally {
             setIsLoading(false);
         }
@@ -112,21 +115,21 @@ export function usePostProcessingPresets(): UsePostProcessingPresetsReturn {
     const savePresetsConfig = useCallback(
         async (config: PostProcessingPresetsConfig): Promise<boolean> => {
             try {
-                await axios.put(
-                    "/api/v1/config",
-                    {
-                        key: POST_PROCESSING_PRESETS_CONFIG_KEY,
-                        value: JSON.stringify(config),
-                        description: "Post-processing presets for media uploads",
-                    },
-                    { withCredentials: true },
-                );
+                await put("config", {
+                    key: POST_PROCESSING_PRESETS_CONFIG_KEY,
+                    value: JSON.stringify(config),
+                    description: "Post-processing presets for media uploads",
+                });
 
                 setPresetsConfig(config);
                 return true;
-            } catch (err: any) {
-                console.error("Failed to save presets config:", err);
-                setError(err.message || "Failed to save presets");
+            } catch (error: unknown) {
+                console.error("Failed to save presets config:", error);
+                setError(
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to save presets",
+                );
                 return false;
             }
         },
@@ -265,4 +268,4 @@ export function usePostProcessingPresets(): UsePostProcessingPresetsReturn {
     };
 }
 
-export default usePostProcessingPresets;
+export default useMediaPresets;

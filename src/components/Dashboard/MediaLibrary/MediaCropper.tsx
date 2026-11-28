@@ -8,6 +8,7 @@ import {
     CropperPreviewRef,
 } from "react-advanced-cropper";
 import "react-advanced-cropper/dist/style.css";
+import type { CropCoordinates, ImageTransforms } from "@/types/media";
 import {
     Box,
     Button,
@@ -34,21 +35,6 @@ import {
     ZoomIn,
     ZoomOut,
 } from "@mui/icons-material";
-
-// Types for crop coordinates that match react-advanced-cropper output
-export interface CropCoordinates {
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-}
-
-// Image transforms from react-advanced-cropper (flip and rotation)
-export interface ImageTransforms {
-    rotate: number; // 0, 90, 180, 270
-    flipHorizontal: boolean;
-    flipVertical: boolean;
-}
 
 // Props for the MediaCropper component
 export interface MediaCropperProps {

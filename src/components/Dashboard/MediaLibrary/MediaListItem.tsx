@@ -11,16 +11,15 @@ import {
     Stack,
 } from "@mui/material";
 import { Download, Visibility } from "@mui/icons-material";
-import { MediaListItemProps } from "./types";
+import { MediaListItemProps } from "@/types/media";
 import {
-    formatFileSize,
     formatDate,
-    getFileIcon,
-    getThumbnailUrl,
-    getMediaTypeColor,
-    isImage,
     formatDimensions,
-} from "./utils";
+    formatFileSize,
+    getThumbnailUrl,
+    isImage,
+} from "@/lib/media/format";
+import { getFileIcon, getMediaTypeColor } from "./muiUtils";
 
 /**
  * List view item component for media library

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Image as ImageIcon, ZoomIn } from "lucide-react";
 import { cn } from "@/utils/index";
-import { rewriteUrlToCDN } from "@/components/Dashboard/MediaLibrary/cdn-config";
+import { rewriteUrlToCDN } from "@/lib/media/cdn";
 import type { GalleryImage } from "./types";
 import { useImageLoader } from "./useImageLoader";
 

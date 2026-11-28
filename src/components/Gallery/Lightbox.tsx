@@ -11,7 +11,7 @@ import {
     Download,
 } from "lucide-react";
 import { cn } from "@/utils/index";
-import { rewriteUrlToCDN } from "@/components/Dashboard/MediaLibrary/cdn-config";
+import { rewriteUrlToCDN } from "@/lib/media/cdn";
 import type { GalleryImage } from "./types";
 import { PLATFORM_MAP, detectPlatform, pickSourceUrl } from "./platforms";
 import { extractUrls, renderDescriptionText } from "./utils";

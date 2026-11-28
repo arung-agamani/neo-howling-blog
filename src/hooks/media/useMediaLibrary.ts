@@ -13,23 +13,24 @@ import {
     resizeMedia,
     optimizeMedia,
     convertMedia,
-    downloadMedia,
     cropCustomVariant,
-} from "./api";
-import { formatFileSize, getFileValidationError } from "./utils";
+} from "@/lib/media/api";
+import { downloadFile, formatFileSize } from "@/lib/media/format";
+import { getFileValidationError } from "@/lib/media/validation";
 import type {
-    MediaItem,
-    ViewMode,
+    CropCoordinates,
+    FileWithOptions,
     FilterType,
-    MediaUpdateParams,
-    VariantPreset,
-    ResizeFit,
     ImageFormat,
-    MediaType,
+    ImageTransforms,
+    MediaItem,
     MediaLibraryProps,
-} from "./types";
-import type { CropCoordinates, ImageTransforms } from "./MediaCropper";
-import type { FileWithOptions } from "./UploadConfirmDialog";
+    MediaType,
+    MediaUpdateParams,
+    ResizeFit,
+    VariantPreset,
+    ViewMode,
+} from "@/types/media";
 
 // Form data interface for react-hook-form
 export interface MediaFilterForm {
@@ -551,7 +552,7 @@ export function useMediaLibrary(
 
     // Download handler
     const handleDownloadItem = useCallback((item: MediaItem) => {
-        downloadMedia(item);
+        downloadFile(item.url, item.filename);
     }, []);
 
     // Generate variants handler

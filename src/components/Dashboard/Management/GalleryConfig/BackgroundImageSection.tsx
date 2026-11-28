@@ -19,7 +19,7 @@ import { useState } from "react";
 import { Control, Controller, useWatch, useFormContext } from "react-hook-form";
 import type { GalleryConfigFormValues } from "./formSchema";
 import { MediaLibrary } from "@/components/Dashboard/MediaLibrary";
-import type { MediaItem } from "@/components/Dashboard/MediaLibrary/types";
+import type { MediaItem } from "@/types/media";
 
 interface BackgroundImageSectionProps {
     control: Control<GalleryConfigFormValues>;

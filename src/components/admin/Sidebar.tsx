@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import {
     FileText,
     Home,
+    Images,
     PanelLeftClose,
     PanelLeftOpen,
     Settings,
@@ -34,6 +35,11 @@ const sidebarNav: SidebarNavItem[] = [
         label: "Posts",
         href: "/admin/main/posts",
         icon: FileText,
+    },
+    {
+        label: "Media",
+        href: "/admin/main/assets/media",
+        icon: Images,
     },
     {
         label: "Users",

@@ -5,7 +5,7 @@
  * to be rewritten to use a CDN host instead of direct S3 URLs.
  */
 
-import type { MediaItem, MediaVariant } from "./types";
+import type { MediaItem, MediaVariant } from "@/types/media";
 
 /**
  * CDN Configuration
