@@ -17,6 +17,7 @@ export default function UsersTable({
     users,
     searchTerm,
     filterRole,
+    canManage,
 }: UsersTableProps) {
     const filteredUsers = filterUsers(users, searchTerm, filterRole);
 
@@ -42,17 +43,23 @@ export default function UsersTable({
                                 ? "Try adjusting your search or filters"
                                 : "No users have been created yet"}
                         </p>
-                        <Button asChild>
-                            <Link href="/admin/main/users/new">
-                                <Plus className="w-4 h-4 mr-2" />
-                                Create New User
-                            </Link>
-                        </Button>
+                        {canManage && (
+                            <Button asChild>
+                                <Link href="/admin/main/users/new">
+                                    <Plus className="w-4 h-4 mr-2" />
+                                    Create New User
+                                </Link>
+                            </Button>
+                        )}
                     </div>
                 ) : (
                     <div className="space-y-4">
                         {filteredUsers.map((user) => (
-                            <UserCard key={user.id} user={user} />
+                            <UserCard
+                                key={user.id}
+                                user={user}
+                                canManage={canManage}
+                            />
                         ))}
                     </div>
                 )}

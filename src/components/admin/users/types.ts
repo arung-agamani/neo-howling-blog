@@ -35,10 +35,12 @@ export interface UsersTableProps {
     users: User[];
     searchTerm: string;
     filterRole: FilterRole;
+    canManage: boolean;
 }
 
 export interface UserCardProps {
     user: User;
+    canManage: boolean;
 }
 
 export interface UsersFiltersProps {

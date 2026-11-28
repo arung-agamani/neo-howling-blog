@@ -36,5 +36,8 @@ yarn-error.log*
 next-env.d.ts
 .env
 
+# production database backups (contain real data)
+/backups/
+
 # Intellij IDEs
 .idea

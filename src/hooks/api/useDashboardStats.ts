@@ -9,6 +9,7 @@ export interface DashboardStats {
         title: string;
         description: string;
         link?: string;
+        isPublished?: boolean;
     }>;
     tags: Array<{
         name: string;

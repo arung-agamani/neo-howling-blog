@@ -3,70 +3,102 @@ import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 
 import { cn } from "@/utils/index";
+import { SIDEBAR_COOKIE, SIDEBAR_COOKIE_MAX_AGE } from "@/utils/sidebar";
 import { usePathname } from "next/navigation";
-import { Home, Users, FileText, Settings } from "lucide-react";
+import {
+    FileText,
+    Home,
+    PanelLeftClose,
+    PanelLeftOpen,
+    Settings,
+    Users,
+    type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import UserProfile from "./UserProfile";
 
+type SidebarNavItem = {
+    label: string;
+    href: string;
+    icon: LucideIcon;
+};
+
 // Sidebar navigation items config
-const sidebarNav = [
+const sidebarNav: SidebarNavItem[] = [
     {
         label: "Dashboard",
         href: "/admin/main",
-        icon: <Home className="w-4 h-4 mr-2" />,
+        icon: Home,
     },
     {
         label: "Posts",
         href: "/admin/main/posts",
-        icon: <FileText className="w-4 h-4 mr-2" />,
+        icon: FileText,
     },
     {
         label: "Users",
         href: "/admin/main/users",
-        icon: <Users className="w-4 h-4 mr-2" />,
+        icon: Users,
     },
     {
         label: "Settings",
         href: "/admin/main/settings",
-        icon: <Settings className="w-4 h-4 mr-2" />,
+        icon: Settings,
     },
     {
-        label: "Editor Demo",
+        label: "Editor",
         href: "/admin/main/editor",
-        icon: <FileText className="w-4 h-4 mr-2" />,
+        icon: FileText,
     },
     {
         label: "Go to V1 Admin Dashboard",
         href: "/dashboard",
-        icon: <Settings className="w-4 h-4 mr-2" />,
+        icon: Settings,
     },
     {
         label: "Go to User Page",
         href: "/",
-        icon: <Settings className="w-4 h-4 mr-2" />,
+        icon: Settings,
     },
 ];
 
-function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarNav({
+    collapsed = false,
+    onNavigate,
+}: {
+    collapsed?: boolean;
+    onNavigate?: () => void;
+}) {
     const pathname = usePathname();
 
     return (
-        <nav className="flex-1 overflow-y-auto">
+        <nav className="flex-1 overflow-y-auto overflow-x-hidden">
             <div className="flex flex-col space-y-1 p-4">
-                {sidebarNav.map((item) => (
+                {sidebarNav.map(({ label, href, icon: Icon }) => (
                     <Link
-                        key={item.href}
-                        href={item.href}
+                        key={href}
+                        href={href}
+                        title={collapsed ? label : undefined}
+                        aria-current={pathname === href ? "page" : undefined}
                         className={cn(
                             "flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground w-full",
-                            pathname === item.href
+                            pathname === href
                                 ? "bg-accent text-accent-foreground"
                                 : "text-muted-foreground",
                         )}
                         onClick={onNavigate}
                     >
-                        {item.icon}
-                        {item.label}
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span
+                            className={cn(
+                                "ml-2 overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-200 ease-out",
+                                collapsed
+                                    ? "max-w-0 opacity-0"
+                                    : "max-w-[20rem] opacity-100",
+                            )}
+                        >
+                            {label}
+                        </span>
                     </Link>
                 ))}
             </div>
@@ -74,15 +106,26 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
     );
 }
 
-// ...rest of imports remain unchanged...
-
-export default function Sidebar() {
+export default function Sidebar({
+    defaultCollapsed = false,
+}: {
+    defaultCollapsed?: boolean;
+}) {
+    const [collapsed, setCollapsed] = useState(defaultCollapsed);
     const [open, setOpen] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
 
     // Close drawer on route change (navigation)
     function handleNavigate() {
         setOpen(false);
+    }
+
+    function toggleCollapsed() {
+        const next = !collapsed;
+        setCollapsed(next);
+        document.cookie = `${SIDEBAR_COOKIE}=${
+            next ? "1" : "0"
+        }; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; SameSite=Lax`;
     }
 
     // Close drawer when clicking outside
@@ -202,14 +245,44 @@ export default function Sidebar() {
                 </div>
             </div>
             {/* Sidebar for desktop */}
-            <aside className="sticky top-0 h-screen w-full md:w-64 bg-white border-r flex-shrink-0 flex-col hidden md:flex">
-                <div className="h-16 flex items-center px-6 border-b">
-                    <span className="font-bold text-lg tracking-tight">
+            <aside
+                id="admin-sidebar"
+                className={cn(
+                    "sticky top-0 h-screen bg-white border-r flex-shrink-0 flex-col hidden md:flex overflow-hidden transition-[width]",
+                    collapsed
+                        ? "md:w-[4.5rem] [transition-duration:195ms] [transition-timing-function:cubic-bezier(0.4,0,0.6,1)]"
+                        : "md:w-64 [transition-duration:225ms] ease-out",
+                )}
+            >
+                <div className="h-16 flex items-center px-4 border-b">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={
+                            collapsed ? "Expand sidebar" : "Collapse sidebar"
+                        }
+                        title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                        onClick={toggleCollapsed}
+                    >
+                        {collapsed ? (
+                            <PanelLeftOpen className="h-5 w-5" />
+                        ) : (
+                            <PanelLeftClose className="h-5 w-5" />
+                        )}
+                    </Button>
+                    <span
+                        className={cn(
+                            "ml-2 overflow-hidden whitespace-nowrap font-bold text-lg tracking-tight transition-[max-width,opacity] duration-200 ease-out",
+                            collapsed
+                                ? "max-w-0 opacity-0"
+                                : "max-w-[12rem] opacity-100",
+                        )}
+                    >
                         Admin Panel
                     </span>
                 </div>
-                <SidebarNav />
-                <UserProfile />
+                <SidebarNav collapsed={collapsed} />
+                <UserProfile collapsed={collapsed} />
             </aside>
         </>
     );

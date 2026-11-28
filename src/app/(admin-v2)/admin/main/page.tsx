@@ -168,32 +168,22 @@ export default function Page() {
                                         </p>
                                     </div>
                                     <div className="flex space-x-1">
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            asChild
-                                        >
-                                            <Link
-                                                href={
-                                                    post.link
-                                                        ? `/post/${post.link}`
-                                                        : `/admin/main/editor?mode=post&id=${post.id}`
-                                                }
-                                                target={
-                                                    post.link
-                                                        ? "_blank"
-                                                        : undefined
-                                                }
-                                                rel={
-                                                    post.link
-                                                        ? "noreferrer"
-                                                        : undefined
-                                                }
-                                                aria-label={`View ${post.title}`}
+                                        {post.isPublished && post.link && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                asChild
                                             >
-                                                <Eye className="w-3 h-3" />
-                                            </Link>
-                                        </Button>
+                                                <Link
+                                                    href={`/post/${post.link}`}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    aria-label={`View ${post.title}`}
+                                                >
+                                                    <Eye className="w-3 h-3" />
+                                                </Link>
+                                            </Button>
+                                        )}
                                         <Button
                                             variant="ghost"
                                             size="sm"

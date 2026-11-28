@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Eye, Edit, Trash2, Mail, Phone, Calendar, User } from "lucide-react";
+import { Eye, Edit, Mail, Phone, Calendar, User } from "lucide-react";
 import { UserCardProps } from "./types";
 import {
     formatDate,
@@ -14,7 +14,7 @@ import {
     getGenderDisplayText
 } from "./utils";
 
-export default function UserCard({ user }: UserCardProps) {
+export default function UserCard({ user, canManage }: UserCardProps) {
     return (
         <div className="border rounded-lg p-4 hover:bg-gray-50 transition-colors">
             <div className="flex items-start justify-between">
@@ -72,26 +72,29 @@ export default function UserCard({ user }: UserCardProps) {
                         size="sm"
                         asChild
                     >
-                        <Link href={`/admin/main/users/${user.id}`}>
+                        <Link
+                            href={`/admin/main/users/${user.id}`}
+                            aria-label={`View ${user.username}`}
+                            title="View user"
+                        >
                             <Eye className="w-4 h-4" />
                         </Link>
                     </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        asChild
-                    >
-                        <Link href={`/admin/main/users/${user.id}/edit`}>
-                            <Edit className="w-4 h-4" />
-                        </Link>
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:text-destructive"
-                    >
-                        <Trash2 className="w-4 h-4" />
-                    </Button>
+                    {canManage && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            asChild
+                        >
+                            <Link
+                                href={`/admin/main/users/${user.id}/edit`}
+                                aria-label={`Edit ${user.username}`}
+                                title="Edit user"
+                            >
+                                <Edit className="w-4 h-4" />
+                            </Link>
+                        </Button>
+                    )}
                 </div>
             </div>
         </div>

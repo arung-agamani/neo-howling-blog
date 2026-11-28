@@ -109,20 +109,23 @@ export default function PostCard({
                 <div className="flex shrink-0 items-center gap-1">
                     {!inTrash && (
                         <>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                asChild
-                            >
-                                <Link
-                                    href={`/post/${post.link}`}
-                                    target="_blank"
-                                    aria-label={`View ${post.title}`}
-                                    title="View post"
+                            {post.isPublished && post.link && (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    asChild
                                 >
-                                    <Eye className="h-4 w-4" />
-                                </Link>
-                            </Button>
+                                    <Link
+                                        href={`/post/${post.link}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        aria-label={`View ${post.title}`}
+                                        title="View post"
+                                    >
+                                        <Eye className="h-4 w-4" />
+                                    </Link>
+                                </Button>
+                            )}
                             <Button
                                 variant="ghost"
                                 size="sm"

@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import prisma from "@/utils/prisma";
 import { slugFromTitle } from "@/utils/slug";
 import {
@@ -13,8 +14,19 @@ import { Metadata } from "next";
 import PageReadySignal from "@/components/UserPageV2/PageReadySignal";
 
 async function findPostByIdentifier(identifier: string) {
-    // Decode URL-encoded identifier (e.g., %E6%97%A5%E8%A8%98 -> 日記)
-    const decodedIdentifier = decodeURIComponent(identifier);
+    // Route params arrive decoded; a literal "%" in a legacy slug would make
+    // decodeURIComponent throw, so fall back to the raw value.
+    let decodedIdentifier = identifier;
+    try {
+        decodedIdentifier = decodeURIComponent(identifier);
+    } catch {
+        // Keep the raw identifier.
+    }
+
+    const visiblePost = {
+        isPublished: true,
+        deleted: { not: true },
+    } as const;
 
     // Check if identifier looks like a MongoDB ObjectId (24 hex characters)
     const isObjectId = /^[a-fA-F0-9]{24}$/.test(decodedIdentifier);
@@ -22,14 +34,14 @@ async function findPostByIdentifier(identifier: string) {
     // 1. Try to find by ID first (only if it looks like an ObjectId)
     if (isObjectId) {
         const postById = await prisma.posts.findFirst({
-            where: { id: decodedIdentifier },
+            where: { id: decodedIdentifier, ...visiblePost },
         });
         if (postById) return postById;
     }
 
-    // 2. Try to find by link field (try both decoded and original)
+    // 2. Try to find by link field
     const postByLink = await prisma.posts.findFirst({
-        where: { link: decodedIdentifier },
+        where: { link: decodedIdentifier, ...visiblePost },
     });
     if (postByLink) return postByLink;
 
@@ -107,6 +119,7 @@ export default async function PostDetailPage({
 }) {
     const { identifier } = await params;
     const postData = await findPostByIdentifier(identifier);
+    if (!postData) notFound();
 
     return (
         <PageReadySignal>
@@ -130,7 +143,7 @@ export default async function PostDetailPage({
                             aria-current="page"
                             className="text-gray-700 dark:text-gray-200 font-semibold"
                         >
-                            {decodeURIComponent(identifier)}
+                            {identifier}
                         </li>
                     </ol>
                 </nav>

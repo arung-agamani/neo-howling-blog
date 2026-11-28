@@ -63,6 +63,8 @@ export async function GET(
             bannerUrl: true,
             description: true,
             tags: true,
+            link: true,
+            isPublished: true,
         },
     });
 

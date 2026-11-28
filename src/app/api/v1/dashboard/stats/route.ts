@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
                 title: true,
                 description: true,
                 link: true,
+                isPublished: true,
             },
         });
 

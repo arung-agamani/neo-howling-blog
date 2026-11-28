@@ -285,13 +285,7 @@ const EditorPage: React.FC = () => {
                     </p>
                     <div className="flex justify-center gap-2">
                         <Button asChild size="sm">
-                            <Link
-                                href={
-                                    postId
-                                        ? `${V1_SNIPPET_EDITOR}?id=${postId}`
-                                        : V1_SNIPPET_EDITOR
-                                }
-                            >
+                            <Link href={V1_SNIPPET_EDITOR}>
                                 Open snippet editor
                                 <ExternalLink className="ml-2 h-4 w-4" />
                             </Link>

@@ -255,17 +255,19 @@ const PostsTable: React.FC<PostsTableProps> = ({
         },
         renderRowActions: ({ row }) => (
             <Box sx={{ display: "flex", gap: 1 }}>
-                <Tooltip title="Open Post">
-                    <Link
-                        href={`/post/${row.original.link}`}
-                        rel="noopener noreferrer"
-                        target="_blank"
-                    >
-                        <IconButton size="small" color="primary">
-                            <OpenInNewIcon fontSize="small" />
-                        </IconButton>
-                    </Link>
-                </Tooltip>
+                {row.original.isPublished && row.original.link && (
+                    <Tooltip title="Open Post">
+                        <Link
+                            href={`/post/${row.original.link}`}
+                            rel="noopener noreferrer"
+                            target="_blank"
+                        >
+                            <IconButton size="small" color="primary">
+                                <OpenInNewIcon fontSize="small" />
+                            </IconButton>
+                        </Link>
+                    </Tooltip>
+                )}
 
                 <Tooltip title="Edit">
                     <Link

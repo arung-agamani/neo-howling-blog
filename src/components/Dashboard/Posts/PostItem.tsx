@@ -163,17 +163,19 @@ const PostItem: React.FC<Props> = ({
                 )}
             </CardContent>
             <CardActions disableSpacing className="align-bottom">
-                <Link
-                    href={`/post/${post.id}`}
-                    rel="noopener noreferrer"
-                    target="_blank"
-                >
-                    <Tooltip title="Open">
-                        <IconButton size="small">
-                            <OpenInNew />
-                        </IconButton>
-                    </Tooltip>
-                </Link>
+                {post.isPublished && (
+                    <Link
+                        href={`/post/${post.id}`}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                    >
+                        <Tooltip title="Open">
+                            <IconButton size="small">
+                                <OpenInNew />
+                            </IconButton>
+                        </Tooltip>
+                    </Link>
+                )}
                 <Link
                     href={{
                         pathname: "/dashboard/main/posts/edit",

@@ -1,7 +1,7 @@
 "use client";
 
-import { signIn, useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
@@ -31,8 +31,12 @@ interface FormData {
 
 export default function Login() {
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const callbackUrl = searchParams.get("callbackUrl");
+    const redirectTo = callbackUrl?.startsWith("/admin")
+        ? callbackUrl
+        : "/admin/main";
     const [mode, setMode] = useState<"login" | "signup">("login");
-    const { status } = useSession();
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -63,11 +67,12 @@ export default function Login() {
             const res = await signIn("credentials", {
                 username: validate.data.username,
                 password: validate.data.password,
+                redirect: false,
             });
 
             if (res) {
                 if (res.ok) {
-                    router.push("/admin/main");
+                    router.push(redirectTo);
                 } else {
                     switch (res.error) {
                         case "CredentialsSignin":
@@ -126,11 +131,6 @@ export default function Login() {
             }
         }
     };
-
-    if (status === "authenticated") {
-        router.push("/admin/main");
-        return null;
-    }
 
     return (
         <div className="min-h-screen flex items-center justify-center  p-4">

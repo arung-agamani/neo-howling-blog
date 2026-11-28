@@ -13,9 +13,11 @@ import UsersTable from "@/components/admin/users/UsersTable";
 import UsersLoadingState from "@/components/admin/users/UsersLoadingState";
 import UsersErrorState from "@/components/admin/users/UsersErrorState";
 import { useUsers } from "@/hooks/api/useUsers";
+import { useIsAdmin } from "@/hooks/api/useAuth";
 
 export default function UsersPage() {
     const { data: users = [], isLoading: loading, error } = useUsers();
+    const isAdmin = useIsAdmin();
     const [searchTerm, setSearchTerm] = useState("");
     const [filterRole, setFilterRole] = useState<FilterRole>("all");
 
@@ -53,12 +55,14 @@ export default function UsersPage() {
                         Manage user accounts and permissions
                     </p>
                 </div>
-                <Button asChild>
-                    <Link href="/admin/main/users/new">
-                        <Plus className="w-4 h-4 mr-2" />
-                        Create New User
-                    </Link>
-                </Button>
+                {isAdmin && (
+                    <Button asChild>
+                        <Link href="/admin/main/users/new">
+                            <Plus className="w-4 h-4 mr-2" />
+                            Create New User
+                        </Link>
+                    </Button>
+                )}
             </div>
 
             {/* Statistics */}
@@ -77,6 +81,7 @@ export default function UsersPage() {
                 users={users}
                 searchTerm={searchTerm}
                 filterRole={filterRole}
+                canManage={isAdmin}
             />
         </div>
     );

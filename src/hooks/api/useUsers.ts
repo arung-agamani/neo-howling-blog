@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { get, post, put, del } from "@/lib/ky/client";
+import { get, post, patch, del } from "@/lib/ky/client";
 
 export interface User {
     id: string;
@@ -10,6 +10,10 @@ export interface User {
     birthday?: string;
     gender?: string;
     phone?: string;
+    avatarUrl?: string;
+    bio?: string;
+    dateCreated?: string;
+    lastAccess?: string;
 }
 
 export interface UsersResponse {
@@ -18,18 +22,28 @@ export interface UsersResponse {
 
 export interface CreateUserPayload {
     username: string;
+    email: string;
     password: string;
     confirmPassword: string;
     name?: string;
-    email?: string;
     role: string;
     birthday?: string;
     gender?: string;
     phone?: string;
 }
 
-export interface UpdateUserPayload extends Partial<CreateUserPayload> {
+export interface UpdateUserPayload {
     id: string;
+    username?: string;
+    email?: string;
+    password?: string;
+    name?: string;
+    role?: string;
+    birthday?: string;
+    gender?: string;
+    phone?: string;
+    avatarUrl?: string;
+    bio?: string;
 }
 
 // Query key factory for users
@@ -52,31 +66,26 @@ const fetchUsers = async (): Promise<User[]> => {
 
 // Fetch single user function
 const fetchUser = async (id: string): Promise<User> => {
-    return await get<User>(`users/${id}`);
+    const response = await get<{ user: User }>(`users/${id}`);
+    return response.user;
 };
 
 // Fetch user by username function
 const fetchUserByUsername = async (username: string): Promise<User> => {
-    return await get<User>(`users?username=${username}`);
+    return await get<User>(`users?username=${encodeURIComponent(username)}`);
 };
 
 // Create user function
 const createUser = async (payload: CreateUserPayload): Promise<User> => {
-    const response = await post<{ success: boolean; data: User }>(
-        "users",
-        payload,
-    );
-    return response.data;
+    const response = await post<{ user: User }>("users", payload);
+    return response.user;
 };
 
 // Update user function
 const updateUser = async (payload: UpdateUserPayload): Promise<User> => {
     const { id, ...updateData } = payload;
-    const response = await put<{ success: boolean; data: User }>(
-        `users/${id}`,
-        updateData,
-    );
-    return response.data;
+    const response = await patch<{ user: User }>(`users/${id}`, updateData);
+    return response.user;
 };
 
 // Delete user function
