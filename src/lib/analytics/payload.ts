@@ -5,7 +5,14 @@ export const MAX_ENGAGED_MS = 60 * 60 * 1000;
 
 const viewId = z.string().regex(/^[\w-]{8,64}$/);
 const path = z.string().min(1).max(512).startsWith("/");
-const utmField = z.string().max(128).optional();
+// Free-text fields are truncated, not rejected: a long document.referrer or
+// utm value must not cost us the whole page view.
+const truncated = (max: number) =>
+    z
+        .string()
+        .transform((value) => value.slice(0, max))
+        .optional();
+const utmField = truncated(128);
 
 /** Body of POST /api/v2/analytics/track. */
 export const trackSchema = z.object({
@@ -16,7 +23,7 @@ export const trackSchema = z.object({
         .regex(/^[a-f\d]{24}$/i)
         .optional(),
     isEntry: z.boolean().optional(),
-    referrer: z.string().max(512).optional(),
+    referrer: truncated(512),
     utm: z
         .object({
             source: utmField,

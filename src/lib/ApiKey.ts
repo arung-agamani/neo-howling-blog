@@ -164,6 +164,8 @@ export const API_KEY_SCOPES = {
     "assets:write": "Upload new assets",
     "assets:delete": "Delete assets",
     "assets:*": "Full access to assets",
+    "analytics:read": "Read analytics reports",
+    "analytics:*": "Full access to analytics",
 } as const;
 
 export type ApiKeyScope = keyof typeof API_KEY_SCOPES;

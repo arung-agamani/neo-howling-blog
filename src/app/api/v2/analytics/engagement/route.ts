@@ -2,6 +2,20 @@ import { after, NextRequest } from "next/server";
 import prisma from "@/utils/prisma";
 import { isSameOrigin, ownHostsFor } from "@/lib/analytics/guard";
 import { engagementSchema, readJsonBody } from "@/lib/analytics/payload";
+import { handleReport } from "@/lib/analytics/reportRoute";
+import { engagementReport } from "@/lib/analytics/reports";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * GET /api/v2/analytics/engagement?period=
+ *
+ * Read rate, average engaged time and scroll / time distributions across post
+ * views. Admin or editor session, or an API key with `analytics:read`.
+ */
+export function GET(req: NextRequest) {
+    return handleReport(req, engagementReport);
+}
 
 /**
  * POST /api/v2/analytics/engagement

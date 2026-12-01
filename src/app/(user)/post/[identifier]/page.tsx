@@ -12,6 +12,7 @@ import PostContentRenderer from "@/components/PostContentRenderer";
 import RecommendedPosts from "@/components/UserPageV2/RecommendedPost";
 import { Metadata } from "next";
 import PageReadySignal from "@/components/UserPageV2/PageReadySignal";
+import { PostViewTracker } from "@/hooks/usePageView";
 
 async function findPostByIdentifier(identifier: string) {
     // Route params arrive decoded; a literal "%" in a legacy slug would make
@@ -123,6 +124,7 @@ export default async function PostDetailPage({
 
     return (
         <PageReadySignal>
+            <PostViewTracker postId={postData.id} />
             <div className="p-6 bg-white/85 contrast:bg-white dark:bg-slate-800/55 dark:contrast:bg-slate-800 shadow">
                 <nav aria-label="breadcrumb">
                     <ol className="flex space-x-2 text-sm">

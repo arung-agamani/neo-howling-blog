@@ -37,12 +37,20 @@ describe("trackSchema", () => {
         ["a malformed postId", { postId: "not-an-object-id" }],
         ["a viewId that is too short", { viewId: "abc" }],
         ["a viewId with unsafe characters", { viewId: "abcd 1234<script>" }],
-        ["an over-long referrer", { referrer: `https://x.com/${"a".repeat(600)}` }],
-        ["an over-long utm field", { utm: { medium: "a".repeat(129) } }],
     ])("rejects %s", (_label, override) => {
         expect(trackSchema.safeParse({ ...validTrack, ...override }).success).toBe(
             false,
         );
+    });
+
+    it("truncates an over-long referrer and utm values instead of rejecting the view", () => {
+        const parsed = trackSchema.parse({
+            ...validTrack,
+            referrer: `https://x.com/${"a".repeat(600)}`,
+            utm: { medium: "m".repeat(300) },
+        });
+        expect(parsed.referrer).toHaveLength(512);
+        expect(parsed.utm?.medium).toHaveLength(128);
     });
 });
 

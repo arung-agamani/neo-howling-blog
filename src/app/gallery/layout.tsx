@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { PageViewTracker } from "@/hooks/usePageView";
 
 export const metadata: Metadata = {
     title: "Howling Gallery",
@@ -21,7 +22,10 @@ export default function GalleryLayout({
 }) {
     return (
         <html lang="en" suppressHydrationWarning>
-            <body>{children}</body>
+            <body>
+                <PageViewTracker />
+                {children}
+            </body>
         </html>
     );
 }
