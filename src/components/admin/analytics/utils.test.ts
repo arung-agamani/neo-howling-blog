@@ -1,77 +1,55 @@
 /** @jest-environment node */
-import { buildTrafficSeries } from "./utils";
+import {
+    formatDay,
+    formatDuration,
+    formatPercent,
+    parsePeriod,
+    percentChange,
+} from "./utils";
 
-const range = (start: string, end: string) => ({
-    start: `${start}T00:00:00.000Z`,
-    end: `${end}T23:59:59.999Z`,
+describe("formatDuration", () => {
+    it("shows seconds, minutes and hours, and a dash when nothing was measured", () => {
+        expect(formatDuration(null)).toBe("—");
+        expect(formatDuration(45_000)).toBe("45s");
+        expect(formatDuration(125_000)).toBe("2m 05s");
+        expect(formatDuration(3_780_000)).toBe("1h 03m");
+    });
 });
 
-describe("buildTrafficSeries", () => {
-    it("returns nothing when there are no views", () => {
-        expect(buildTrafficSeries([], range("2026-01-01", "2026-01-07"), "7d"))
-            .toEqual([]);
+describe("percentChange", () => {
+    it("is null, not infinite, when the previous period had nothing", () => {
+        expect(percentChange(10, 0)).toBeNull();
+        expect(percentChange(10, null)).toBeNull();
+        expect(percentChange(10, undefined)).toBeNull();
     });
 
-    it("fills quiet days with zero across the requested range", () => {
-        const series = buildTrafficSeries(
-            [
-                { date: "2026-01-02", views: 4 },
-                { date: "2026-01-04", views: 1 },
-            ],
-            range("2026-01-01", "2026-01-05"),
-            "7d",
-        );
-
-        expect(series.map((p) => [p.date, p.views])).toEqual([
-            ["2026-01-01", 0],
-            ["2026-01-02", 4],
-            ["2026-01-03", 0],
-            ["2026-01-04", 1],
-            ["2026-01-05", 0],
-        ]);
+    it("is relative to the previous period, negative on a drop", () => {
+        expect(percentChange(150, 100)).toBe(0.5);
+        expect(percentChange(50, 100)).toBe(-0.5);
+        expect(percentChange(0, 100)).toBe(-1);
     });
+});
 
-    it("starts all-time at the first recorded day, not the epoch", () => {
-        const series = buildTrafficSeries(
-            [{ date: "2025-12-30", views: 2 }],
-            { start: "1970-01-01T00:00:00.000Z", end: "2026-01-02T23:59:59.999Z" },
-            "all",
-        );
-
-        expect(series.map((p) => p.date)).toEqual([
-            "2025-12-30",
-            "2025-12-31",
-            "2026-01-01",
-            "2026-01-02",
-        ]);
+describe("formatPercent", () => {
+    it("rounds, and shows a dash for no data (0% is a real value)", () => {
+        expect(formatPercent(null)).toBe("—");
+        expect(formatPercent(0)).toBe("0%");
+        expect(formatPercent(0.666)).toBe("67%");
     });
+});
 
-    it("keeps recorded days that fall outside the nominal range", () => {
-        const series = buildTrafficSeries(
-            [{ date: "2026-01-06", views: 3 }],
-            range("2026-01-01", "2026-01-05"),
-            "7d",
-        );
-
-        expect(series[series.length - 1]).toMatchObject({
-            date: "2026-01-06",
-            views: 3,
-        });
+describe("parsePeriod", () => {
+    it("accepts known periods and falls back to 30d", () => {
+        expect(parsePeriod("7d")).toBe("7d");
+        expect(parsePeriod("all")).toBe("all");
+        expect(parsePeriod("bogus")).toBe("30d");
+        expect(parsePeriod(undefined)).toBe("30d");
     });
+});
 
-    it("adds the year to labels only when the series spans years", () => {
-        const sameYear = buildTrafficSeries(
-            [{ date: "2026-01-02", views: 1 }],
-            range("2026-01-01", "2026-01-02"),
-            "7d",
-        );
-        const crossYear = buildTrafficSeries(
-            [{ date: "2025-12-31", views: 1 }],
-            range("2025-12-31", "2026-01-01"),
-            "7d",
-        );
-
-        expect(sameYear[0].label).toBe("Jan 1");
-        expect(crossYear[0].label).toBe("Dec 31, 25");
+describe("formatDay", () => {
+    it("formats the calendar day as given, regardless of the machine's zone", () => {
+        expect(formatDay("2026-01-01", false)).toBe("Jan 1");
+        expect(formatDay("2026-12-31", true)).toBe("Dec 31, 2026");
     });
 });

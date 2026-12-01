@@ -8,12 +8,12 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import type { AnalyticsPeriod } from "@/hooks/api/useAnalytics";
+import type { Period } from "@/lib/analytics/period";
 import { PERIOD_OPTIONS } from "./utils";
 
 interface AnalyticsPeriodSelectorProps {
-    value: AnalyticsPeriod;
-    onChange: (period: AnalyticsPeriod) => void;
+    value: Period;
+    onChange: (period: Period) => void;
 }
 
 export default function AnalyticsPeriodSelector({
@@ -23,7 +23,7 @@ export default function AnalyticsPeriodSelector({
     return (
         <Select
             value={value}
-            onValueChange={(next) => onChange(next as AnalyticsPeriod)}
+            onValueChange={(next) => onChange(next as Period)}
         >
             <SelectTrigger className="w-40" aria-label="Analytics period">
                 <SelectValue />

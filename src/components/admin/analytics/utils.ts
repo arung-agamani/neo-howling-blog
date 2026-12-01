@@ -1,6 +1,6 @@
-import type { AnalyticsPeriod, AnalyticsStats } from "@/hooks/api/useAnalytics";
+import type { Period } from "@/lib/analytics/period";
 
-export const PERIOD_OPTIONS: { value: AnalyticsPeriod; label: string }[] = [
+export const PERIOD_OPTIONS: { value: Period; label: string }[] = [
     { value: "today", label: "Today" },
     { value: "7d", label: "Last 7 days" },
     { value: "30d", label: "Last 30 days" },
@@ -9,70 +9,63 @@ export const PERIOD_OPTIONS: { value: AnalyticsPeriod; label: string }[] = [
     { value: "all", label: "All time" },
 ];
 
+export const ANALYTICS_PAGE = "/admin/main/management/analytics";
+
+export function postAnalyticsHref(postId: string, period: Period): string {
+    return `${ANALYTICS_PAGE}/posts/${postId}?period=${period}`;
+}
+
+/** Reads a `?period=` value, falling back to the default period. */
+export function parsePeriod(value: unknown): Period {
+    return PERIOD_OPTIONS.find((option) => option.value === value)?.value ?? "30d";
+}
+
 export function formatNumber(value: number): string {
     if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
     if (value >= 10_000) return `${(value / 1_000).toFixed(1)}K`;
     return value.toLocaleString("en-US");
 }
 
-export interface TrafficPoint {
-    /** UTC day, `YYYY-MM-DD`. */
-    date: string;
-    /** Axis label for the day. */
-    label: string;
-    views: number;
+/** "45s", "2m 05s", "1h 03m"; an em dash when nothing was measured. */
+export function formatDuration(ms: number | null): string {
+    if (ms === null) return "—";
+    const seconds = Math.round(ms / 1000);
+    if (seconds < 60) return `${seconds}s`;
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) {
+        return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
+    }
+    return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-// Guards against a runaway loop if the server ever sends a bogus range;
-// 5000 days covers over a decade of "all time".
-const MAX_POINTS = 5000;
+export function formatPercent(rate: number | null): string {
+    return rate === null ? "—" : `${Math.round(rate * 100)}%`;
+}
 
-const toDay = (value: Date) => value.toISOString().slice(0, 10);
+/** Relative change as a fraction; null when there is nothing to compare with. */
+export function percentChange(
+    current: number,
+    previous: number | null | undefined,
+): number | null {
+    return previous ? (current - previous) / previous : null;
+}
 
-/**
- * The stats endpoint only returns days that have views, which makes a chart
- * skip quiet days and draw misleading slopes. Fill the gaps with zeros across
- * the requested range. "All time" has no real start, so it begins at the first
- * recorded day.
- */
-export function buildTrafficSeries(
-    viewsByDay: AnalyticsStats["viewsByDay"],
-    range: { start: string; end: string },
-    period: AnalyticsPeriod,
-): TrafficPoint[] {
-    if (viewsByDay.length === 0) return [];
+/** "Dec 2", or "Dec 2, 2026" with the year. */
+export function formatDay(day: string, withYear: boolean): string {
+    return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: withYear ? "numeric" : undefined,
+        timeZone: "UTC",
+    });
+}
 
-    const counts = new Map(viewsByDay.map((day) => [day.date, day.views]));
-    const firstRecorded = viewsByDay[0].date;
-    const startDay =
-        period === "all" ? firstRecorded : toDay(new Date(range.start));
-    const endDay = toDay(new Date(range.end));
-
-    // Never drop recorded days that fall outside the nominal range (the server
-    // buckets by UTC day but computes the range in its local time zone).
-    const first = startDay < firstRecorded ? startDay : firstRecorded;
-    const last = viewsByDay[viewsByDay.length - 1].date;
-    const lastDay = endDay > last ? endDay : last;
-
-    const days: string[] = [];
-    for (
-        let time = Date.parse(`${first}T00:00:00Z`);
-        toDay(new Date(time)) <= lastDay && days.length < MAX_POINTS;
-        time += DAY_MS
-    ) {
-        days.push(toDay(new Date(time)));
-    }
-
-    const spansYears = days[0].slice(0, 4) !== days[days.length - 1].slice(0, 4);
-    return days.map((date) => ({
-        date,
-        label: new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year: spansYears ? "2-digit" : undefined,
-            timeZone: "UTC",
-        }),
-        views: counts.get(date) ?? 0,
-    }));
+export function formatDate(iso: string | null): string {
+    return iso
+        ? new Date(iso).toLocaleDateString("en-US", {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+          })
+        : "—";
 }

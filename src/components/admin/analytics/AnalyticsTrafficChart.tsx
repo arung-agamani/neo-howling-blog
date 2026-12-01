@@ -1,34 +1,46 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import {
     Area,
-    AreaChart,
     CartesianGrid,
+    ComposedChart,
+    Legend,
+    Line,
     ResponsiveContainer,
     Tooltip,
     XAxis,
     YAxis,
 } from "recharts";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatNumber, type TrafficPoint } from "./utils";
+import type { SeriesPoint } from "@/lib/analytics/shape";
+import { formatDay, formatNumber } from "./utils";
 
 interface AnalyticsTrafficChartProps {
-    data: TrafficPoint[];
+    /** Zero-filled daily series from the server (already in the analytics time zone). */
+    series: SeriesPoint[];
     isLoading: boolean;
     height?: number;
 }
 
 export default function AnalyticsTrafficChart({
-    data,
+    series,
     isLoading,
     height = 260,
 }: AnalyticsTrafficChartProps) {
+    const spansYears =
+        series.length > 0 &&
+        series[0].day.slice(0, 4) !== series[series.length - 1].day.slice(0, 4);
+    const data = useMemo(
+        () => series.map((point) => ({ ...point, label: formatDay(point.day, spansYears) })),
+        [series, spansYears],
+    );
+
     if (isLoading) {
         return <Skeleton style={{ height }} className="w-full" />;
     }
 
-    if (data.length === 0) {
+    if (!series.some((point) => point.views > 0)) {
         return (
             <div
                 style={{ height }}
@@ -41,19 +53,11 @@ export default function AnalyticsTrafficChart({
 
     return (
         <ResponsiveContainer width="100%" height={height}>
-            <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <defs>
                     <linearGradient id="trafficFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop
-                            offset="5%"
-                            stopColor="hsl(var(--primary))"
-                            stopOpacity={0.35}
-                        />
-                        <stop
-                            offset="95%"
-                            stopColor="hsl(var(--primary))"
-                            stopOpacity={0}
-                        />
+                        <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
                     </linearGradient>
                 </defs>
                 <CartesianGrid
@@ -77,10 +81,10 @@ export default function AnalyticsTrafficChart({
                     tickFormatter={(value: number) => formatNumber(value)}
                 />
                 <Tooltip
-                    formatter={(value) => [
-                        Number(value).toLocaleString("en-US"),
-                        "Views",
-                    ]}
+                    labelFormatter={(_label, payload) =>
+                        payload?.[0] ? formatDay(payload[0].payload.day, true) : ""
+                    }
+                    formatter={(value) => Number(value).toLocaleString("en-US")}
                     contentStyle={{
                         background: "hsl(var(--background))",
                         border: "1px solid hsl(var(--border))",
@@ -88,14 +92,25 @@ export default function AnalyticsTrafficChart({
                         fontSize: 12,
                     }}
                 />
+                <Legend verticalAlign="top" height={28} iconType="plainline" />
                 <Area
                     type="monotone"
                     dataKey="views"
+                    name="Views"
                     stroke="hsl(var(--primary))"
                     strokeWidth={2}
                     fill="url(#trafficFill)"
                 />
-            </AreaChart>
+                <Line
+                    type="monotone"
+                    dataKey="visitors"
+                    name="Daily visitors"
+                    stroke="hsl(var(--muted-foreground))"
+                    strokeWidth={2}
+                    strokeDasharray="4 3"
+                    dot={false}
+                />
+            </ComposedChart>
         </ResponsiveContainer>
     );
 }

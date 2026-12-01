@@ -1,3 +1,12 @@
+import type {
+    EngagementReport,
+    OverviewReport,
+    PageLabel,
+    PostDetailReport,
+    PostsReport,
+    RangeInfo,
+    SourcesReport,
+} from "./types";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/utils/prisma";
 import { analyticsDay, analyticsTimeZone } from "./config";
@@ -193,7 +202,7 @@ async function loadPostMeta(ids: string[]): Promise<Map<string, PostMeta>> {
  * Labels rows grouped by `postId ?? path` ({ postId?, path }) with the post
  * title, so a post reached by id, link or slug is one entry.
  */
-async function labelPages(rows: Row[]) {
+async function labelPages(rows: Row[]): Promise<PageLabel[]> {
     const postIds = rows.flatMap((row) => unwrapId(row.postId) ?? []);
     const meta = await loadPostMeta(postIds);
     return rows.map((row) => {
@@ -238,7 +247,7 @@ export async function resolveReportPeriod(period: Period): Promise<ResolvedPerio
     return resolvePeriod(period, { now: new Date(), timeZone, firstDay });
 }
 
-function rangeInfo(rp: ResolvedPeriod) {
+function rangeInfo(rp: ResolvedPeriod): RangeInfo {
     return {
         period: rp.period,
         timeZone: rp.timeZone,
@@ -249,7 +258,7 @@ function rangeInfo(rp: ResolvedPeriod) {
     };
 }
 
-export async function overviewReport(rp: ResolvedPeriod) {
+export async function overviewReport(rp: ResolvedPeriod): Promise<OverviewReport> {
     const [current, previous, pageFacets] = await Promise.all([
         loadSummary(rp.current, rp.timeZone),
         rp.previous ? loadSummary(rp.previous, rp.timeZone) : null,
@@ -282,7 +291,7 @@ export async function overviewReport(rp: ResolvedPeriod) {
     };
 }
 
-export async function postsReport(rp: ResolvedPeriod) {
+export async function postsReport(rp: ResolvedPeriod): Promise<PostsReport> {
     const day = dayOf(rp.timeZone);
     const withPost = { postId: { $ne: null } };
     const facets = await loadFacets(rp.current, {
@@ -395,7 +404,10 @@ export async function postsReport(rp: ResolvedPeriod) {
     return { ...rangeInfo(rp), posts, pages, tags };
 }
 
-export async function postDetailReport(rp: ResolvedPeriod, postId: string) {
+export async function postDetailReport(
+    rp: ResolvedPeriod,
+    postId: string,
+): Promise<PostDetailReport | null> {
     const postMatch = { postId: { $oid: postId } };
     const [facets, previous, lifetime, metaById] = await Promise.all([
         loadFacets(
@@ -452,7 +464,7 @@ export async function postDetailReport(rp: ResolvedPeriod, postId: string) {
 }
 
 /** Entry views only: old rows (no `isEntry`) carry unreliable referrers. */
-export async function sourcesReport(rp: ResolvedPeriod) {
+export async function sourcesReport(rp: ResolvedPeriod): Promise<SourcesReport> {
     const entry = { isEntry: true };
     const facets = await loadFacets(rp.current, {
         channels: [
@@ -480,6 +492,9 @@ export async function sourcesReport(rp: ResolvedPeriod) {
         ],
         // All views, not only entries; rows without a country header are left out.
         countries: topBy("country", "views"),
+        devices: topBy("deviceType", "views"),
+        browsers: topBy("browser", "views"),
+        operatingSystems: topBy("os", "views"),
     });
 
     const entryPageRows = facets.entryPages ?? [];
@@ -497,11 +512,14 @@ export async function sourcesReport(rp: ResolvedPeriod) {
         }),
         entryPages: entryPageRows.map((row, index) => ({ ...labels[index], entries: num(row.entries) })),
         countries: (facets.countries ?? []).map((row) => ({ country: String(row._id), views: num(row.views) })),
+        devices: (facets.devices ?? []).map((row) => ({ device: String(row._id), views: num(row.views) })),
+        browsers: (facets.browsers ?? []).map((row) => ({ browser: String(row._id), views: num(row.views) })),
+        operatingSystems: (facets.operatingSystems ?? []).map((row) => ({ os: String(row._id), views: num(row.views) })),
     };
 }
 
 /** Engagement across post views (pages without a post are not "read"). */
-export async function engagementReport(rp: ResolvedPeriod) {
+export async function engagementReport(rp: ResolvedPeriod): Promise<EngagementReport> {
     const facets = await loadFacets(
         rp.current,
         {
