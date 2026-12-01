@@ -1,76 +1,34 @@
 import { NextRequest } from "next/server";
-import prisma from "@/utils/prisma";
-import { parseUserAgent } from "@/utils/user-agent-parser";
+import { isSameOrigin, ownHostsFor } from "@/lib/analytics/guard";
+import { legacyTrackSchema, readJsonBody } from "@/lib/analytics/payload";
+import { recordPageView } from "@/lib/analytics/recordPageView";
 
 /**
- * Page View Tracking Endpoint
+ * Legacy page view endpoint, kept so tabs and cached pages that still run the
+ * old tracker keep working. New code uses POST /api/v2/analytics/track.
  *
- * This endpoint is designed to be:
- * - Fast: Minimal processing, async database write
- * - Lightweight: No auth required, minimal response
- * - Non-blocking: Returns immediately, suitable for Beacon API
+ * Accepts the old body ({ path, referrer?, visitorId? }) but only uses
+ * `path`: the old tracker repeated the original referrer on every navigation
+ * and sent a random browser-side visitor id, so both are ignored (the visitor
+ * id is derived on the server). Rows written here have no `isEntry`, so
+ * source reports skip them. Same-origin only; the CORS wildcard is gone.
  *
- * Accepts POST requests with JSON body:
- * {
- *   path: string,       // Required: The page path
- *   referrer?: string,  // Optional: Where the user came from
- *   visitorId?: string  // Optional: Anonymous visitor identifier
- * }
+ * Remove once the v1 tracker is no longer served (V2_ANALYTICS_PLAN.md §5).
  */
 export async function POST(req: NextRequest) {
-    try {
-        // Parse request body
-        const body = await req.json().catch(() => null);
-
-        if (!body || !body.path) {
-            // Return 204 even on error to not block the client
-            return new Response(null, { status: 204 });
-        }
-
-        // Get user agent from headers
-        const userAgent = req.headers.get("user-agent");
-
-        // Parse user agent for device info
-        const parsedUA = parseUserAgent(userAgent);
-
-        // Fire-and-forget database write
-        // We don't await this to return response immediately
-        prisma.pageView
-            .create({
-                data: {
-                    path: body.path,
-                    referrer: body.referrer || null,
-                    userAgent: userAgent || null,
-                    deviceType: parsedUA.deviceType,
-                    browser: parsedUA.browser,
-                    os: parsedUA.os,
-                    visitorId: body.visitorId || null,
-                },
-            })
-            .catch((err: unknown) => {
-                // Log error but don't fail the request
-                console.error("[Analytics] Failed to track page view:", err);
-            });
-
-        // Return 204 No Content - fastest possible response
-        return new Response(null, { status: 204 });
-    } catch (error) {
-        // Even on error, return 204 to not affect user experience
-        console.error("[Analytics] Track endpoint error:", error);
-        return new Response(null, { status: 204 });
+    const ownHosts = ownHostsFor(
+        req.headers.get("host"),
+        process.env.SITE_URL,
+    );
+    if (!isSameOrigin(req.headers, ownHosts)) {
+        return new Response(null, { status: 403 });
     }
-}
 
-/**
- * Handle preflight requests for CORS
- */
-export async function OPTIONS() {
-    return new Response(null, {
-        status: 204,
-        headers: {
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Methods": "POST, OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type",
-        },
-    });
+    try {
+        const input = await readJsonBody(req, legacyTrackSchema);
+        if (input) await recordPageView(req, { path: input.path }, ownHosts);
+    } catch (error) {
+        console.error("[Analytics] Legacy track endpoint error:", error);
+    }
+    return new Response(null, { status: 204 });
 }

@@ -65,10 +65,19 @@ export async function GET(
             tags: true,
             link: true,
             isPublished: true,
+            deleted: true,
         },
     });
 
     if (!post) {
+        return NextResponse.json({ error: "Post not found" }, { status: 404 });
+    }
+
+    // Drafts and trashed posts are only readable by the people who edit them.
+    if (
+        (!post.isPublished || post.deleted) &&
+        !(await verifyRole(req, ["admin", "editor"]))
+    ) {
         return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
 

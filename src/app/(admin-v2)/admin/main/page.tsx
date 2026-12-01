@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useDashboardStats } from "@/hooks/api/useDashboardStats";
+import DashboardAnalyticsWidget from "@/components/admin/analytics/DashboardAnalyticsWidget";
 
 export default function Page() {
     const { data: stats, isLoading: loading, error } = useDashboardStats();
@@ -142,6 +143,8 @@ export default function Page() {
                     </CardContent>
                 </Card>
             </div>
+
+            <DashboardAnalyticsWidget />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Recent Posts */}
@@ -271,7 +274,7 @@ export default function Page() {
                                 className="w-full"
                                 asChild
                             >
-                                <Link href="/dashboard/main/tags">Manage Tags</Link>
+                                <Link href="/admin/main/tags">Manage Tags</Link>
                             </Button>
                         </div>
                     </CardContent>
@@ -353,7 +356,7 @@ export default function Page() {
                             className="h-20 flex flex-col"
                             asChild
                         >
-                            <Link href="/dashboard/main/tags">
+                            <Link href="/admin/main/tags">
                                 <Tag className="w-6 h-6 mb-2" />
                                 Manage Tags
                             </Link>

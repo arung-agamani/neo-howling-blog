@@ -45,6 +45,8 @@ const SKELETON_ITEMS = Array.from({ length: 10 }, (_, index) => index);
 export function MediaLibrary({
     onSelect,
     selectionMode = "multiple",
+    selectLabel,
+    selectableTypes,
 }: MediaLibraryProps) {
     const media = useMediaLibrary({ onSelect, selectionMode });
     const { toast } = useToast();
@@ -136,6 +138,16 @@ export function MediaLibrary({
             onConvert={media.handleConvert}
             isProcessing={loadingState.isProcessing}
             onConfirmSelection={confirmSelection}
+            confirmLabel={selectLabel}
+            confirmDisabledReason={
+                selectedItem &&
+                selectableTypes &&
+                !selectableTypes.includes(selectedItem.type)
+                    ? `Only ${selectableTypes
+                          .map((type) => type.toLowerCase())
+                          .join(", ")} files can be chosen here.`
+                    : undefined
+            }
         />
     );
 

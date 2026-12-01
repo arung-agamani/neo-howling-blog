@@ -66,3 +66,96 @@
         animation: none;
     }
 }
+
+/*
+ * BlockNote's shadcn popovers are styled with Tailwind v4 utilities (w-72,
+ * data-open:…) that this app's Tailwind v3 build never generates, because it
+ * only scans ./src. Without a width the "edit link" form popover collapses to
+ * its content and the URL input is one character wide. Size and lay out the
+ * form popovers (link edit, create link, file rename/caption) explicitly.
+ */
+.bn-popover-content.bn-form-popover {
+    width: min(22rem, calc(100vw - 2rem));
+    box-sizing: border-box;
+}
+
+.bn-form-popover .bn-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+}
+
+.bn-form-popover div.bn-text-input {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.bn-form-popover div.bn-text-input > div {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.bn-form-popover div.bn-text-input input {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+}
+
+/*
+ * Same cause for the toolbar tooltips ("Open in new tab"): without width and
+ * colors from the missing utilities, the text wraps one word per line.
+ */
+[data-slot="tooltip-content"] {
+    display: inline-flex;
+    align-items: center;
+    width: max-content;
+    max-width: 20rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: calc(var(--radius) - 2px);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    white-space: nowrap;
+    background: hsl(var(--foreground));
+    color: hsl(var(--background));
+}
+
+/*
+ * Link hover toolbar: the destination sits above the buttons. Long URLs wrap
+ * anywhere and the box is capped, scrolling past a few lines.
+ */
+.bn-link-toolbar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    max-width: min(24rem, calc(100vw - 2rem));
+}
+
+.editor-link-destination {
+    display: block;
+    max-height: 4.5rem;
+    padding: 0.25rem 0.5rem 0;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+    font-size: 0.75rem;
+    line-height: 1.125rem;
+    color: hsl(var(--muted-foreground));
+}
+
+.editor-link-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}

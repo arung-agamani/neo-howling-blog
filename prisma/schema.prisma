@@ -38,6 +38,25 @@ model posts {
   deletedAt        DateTime?
 }
 
+/// One server-side autosave slot per user per post. Only used for published
+/// posts: drafts are autosaved straight into `posts`, so the live version is
+/// never touched by an autosave.
+model postAutosaves {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  postId           String   @db.ObjectId
+  userId           String   @db.ObjectId
+  title            String
+  description      String
+  blogContent      String
+  blogContentDelta String?
+  tags             String[]
+  bannerUrl        String?
+  contentHash      String
+  updatedAt        DateTime
+
+  @@unique([postId, userId])
+}
+
 model snippet {
   id          String @id @default(auto()) @map("_id") @db.ObjectId
   title       String @unique
@@ -279,20 +298,36 @@ enum UploadStatus {
   Failed // Upload or processing failed
 }
 
-// Internal Analytics - Page View Tracking
+// Internal Analytics - Page View Tracking.
+// See V2_ANALYTICS_PLAN.md. All fields added after the first version are
+// optional: documents written before them simply lack the field.
+// Indexes are created by scripts/backfill-pageview-analytics.ts (not by
+// `prisma db push`), using Prisma's default index names.
 model PageView {
   id         String   @id @default(auto()) @map("_id") @db.ObjectId
-  path       String // The page path (e.g., "/post/123")
-  referrer   String? // Where the user came from
-  userAgent  String? // Raw user agent string
+  path       String // Pathname only: no query, no hash, no trailing slash (except "/")
+  referrer   String? // Origin + path only; entry views only
+  userAgent  String? // Truncated to 256 characters
   deviceType String? // Parsed: "desktop", "mobile", "tablet", "bot"
   browser    String? // Parsed browser name
   os         String? // Parsed operating system
-  visitorId  String? // Anonymous visitor identifier (cookie-based)
+  visitorId  String? // Legacy rows: random id. New rows: daily hash (null if the secret is missing)
   timestamp  DateTime @default(now()) @db.Date
 
-  @@index([path])
+  viewId         String? // Random per view, from the client; lets the engagement beacon find its row
+  postId         String? @db.ObjectId // Canonical post; null for non-post pages
+  isEntry        Boolean? // Initial document load, not a client-side navigation
+  isBot          Boolean? // Optional on purpose: old rows lack it. Reports filter `isBot != true`
+  referrerDomain String? // null = no referrer
+  channel        String? // direct | search | social | email | paid | external (entry views only)
+  utmSource      String?
+  utmMedium      String?
+  utmCampaign    String?
+  country        String? // x-vercel-ip-country
+  engagedMs      Int? // Visible time on page, clamped to 1 hour
+  maxScroll      Int? // 0-100
+
   @@index([timestamp])
-  @@index([visitorId])
-  @@index([deviceType])
+  @@index([postId, timestamp])
+  @@index([viewId])
 }

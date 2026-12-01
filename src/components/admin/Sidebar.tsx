@@ -12,6 +12,7 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     Settings,
+    Tags,
     Users,
     type LucideIcon,
 } from "lucide-react";
@@ -35,6 +36,11 @@ const sidebarNav: SidebarNavItem[] = [
         label: "Posts",
         href: "/admin/main/posts",
         icon: FileText,
+    },
+    {
+        label: "Tags",
+        href: "/admin/main/tags",
+        icon: Tags,
     },
     {
         label: "Media",

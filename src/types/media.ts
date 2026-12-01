@@ -68,6 +68,10 @@ export type FilterType = "all" | "Image" | "Video" | "Audio" | "Document";
 export interface MediaLibraryProps {
     onSelect?: (item: MediaItem) => void;
     selectionMode?: "single" | "multiple";
+    /** Label of the confirm button in single-selection mode. */
+    selectLabel?: string;
+    /** Only these types can be confirmed; others show why they cannot. */
+    selectableTypes?: MediaType[];
 }
 
 export interface MediaItemComponentProps {
@@ -101,6 +105,10 @@ export interface MediaDetailPanelProps {
     isProcessing?: boolean;
     /** When provided, shows a "Use Selected" button for confirming selection (e.g. in picker mode) */
     onConfirmSelection?: () => void;
+    /** Label of the confirm button; defaults to "Use selected". */
+    confirmLabel?: string;
+    /** When set, the confirm button is disabled and this explains why. */
+    confirmDisabledReason?: string;
 }
 
 // API Request/Response types

@@ -82,6 +82,8 @@ export function MediaDetailPanel({
     onConvert,
     isProcessing = false,
     onConfirmSelection,
+    confirmLabel = "Use selected",
+    confirmDisabledReason,
     className,
 }: MediaDetailPanelPropsWithClass) {
     const [title, setTitle] = useState("");
@@ -603,9 +605,15 @@ export function MediaDetailPanel({
                         className="w-full"
                         size="lg"
                         onClick={onConfirmSelection}
+                        disabled={Boolean(confirmDisabledReason)}
                     >
-                        Use selected
+                        {confirmLabel}
                     </Button>
+                    {confirmDisabledReason && (
+                        <p className="mt-2 text-center text-xs text-muted-foreground">
+                            {confirmDisabledReason}
+                        </p>
+                    )}
                 </div>
             )}
 

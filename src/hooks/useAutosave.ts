@@ -47,7 +47,7 @@ interface UseAutosaveReturn {
  * Fetches the autosave interval from config API
  * If the config doesn't exist, it will be auto-created with the default value
  */
-async function fetchAutosaveConfig(): Promise<number> {
+export async function fetchAutosaveConfig(): Promise<number> {
     try {
         const response = await axios.get(
             `/api/v1/config/autosave`,

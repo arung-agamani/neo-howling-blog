@@ -12,6 +12,9 @@ const config = {
     // setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
     preset: "ts-jest",
     testEnvironment: "jest-environment-jsdom",
+    moduleNameMapper: {
+        "^@/(.*)$": "<rootDir>/src/$1",
+    },
     transformIgnorePatterns: [
         "/node_modules/(?!(jwa|jws|jwe|jose|next-auth)/)",
     ],

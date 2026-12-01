@@ -155,6 +155,11 @@ export async function UpdatePost(id: string, data: UpdatePostSchema) {
     const afterTags = res.deleted ? [] : normalizeTags(res.tags);
     await applyTagDiff(id, beforeTags, afterTags);
 
+    // A content save supersedes every autosave slot for this post.
+    if (data.blogContent !== undefined) {
+        await prisma.postAutosaves.deleteMany({ where: { postId: id } });
+    }
+
     return res;
 }
 
@@ -207,6 +212,7 @@ export async function HardDeletePost(id: string) {
         const res = await prisma.posts.delete({
             where: { id },
         });
+        await prisma.postAutosaves.deleteMany({ where: { postId: id } });
 
         if (before && !before.deleted) {
             await applyTagDiff(id, normalizeTags(before.tags), []);

@@ -2,6 +2,7 @@
 
 import {
     forwardRef,
+    useCallback,
     useEffect,
     useImperativeHandle,
     useMemo,
@@ -10,6 +11,7 @@ import {
 } from "react";
 import { BlockNoteEditor } from "@blocknote/core";
 import type { PartialBlock } from "@blocknote/core";
+import { LinkToolbarController } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
 import "@blocknote/shadcn/style.css";
 import "./editor.css";
@@ -18,7 +20,10 @@ import { Button } from "@/components/ui/button";
 import { useEditorUploadConfig } from "@/hooks/api/useEditorUploadConfig";
 import { useInstantImageUpload } from "./useInstantImageUpload";
 import { OPTIMISTIC_UPLOAD_LIMITS } from "./uploadEditorImage";
+import { EditorLinkToolbar } from "./EditorLinkToolbar";
 import { editorSchema } from "./schema";
+import { parsePastedImageUrl } from "./pastedImageUrl";
+import { markdownLinkExtension } from "./markdownLinkExtension";
 import InsertMediaDialog, { nameFromUrl } from "./InsertMediaDialog";
 import type { MediaKind } from "./InsertMediaDialog";
 import InsertYouTubeDialog from "./InsertYouTubeDialog";
@@ -42,6 +47,13 @@ export interface PostBodyEditorHandle {
     getSnapshot: () => EditorSnapshot | null;
     /** The contenteditable element, for caret/scroll coordination. */
     getEditorElement: () => HTMLElement | null;
+    /** Replace the whole document; counts as a user edit (marks dirty). */
+    replaceContent: (content: {
+        deltaJson?: string | null;
+        html?: string | null;
+    }) => void;
+    /** Insert an image block at the caret (or the end of the document). */
+    insertImage: (image: { url: string; name?: string }) => void;
 }
 
 interface PostBodyEditorProps {
@@ -94,10 +106,40 @@ const PostBodyEditor = forwardRef<PostBodyEditorHandle, PostBodyEditorProps>(
 
         const { editorRef, uploadFile } = useInstantImageUpload(limits);
 
+        // Set once the insert helper exists; the editor is created before it.
+        const pasteImageRef = useRef<((url: string) => void) | null>(null);
+
         const editor = useMemo(
             () =>
                 BlockNoteEditor.create({
+                    pasteHandler: ({ event, editor: target, defaultPasteHandler }) => {
+                        const clipboard = event.clipboardData;
+                        const hasFile = Array.from(clipboard?.items ?? []).some(
+                            (item) => item.kind === "file",
+                        );
+                        // Over selected text a pasted URL should stay a link
+                        // target, and copied image files go through upload.
+                        const imageUrl =
+                            !hasFile && target.prosemirrorState.selection.empty
+                                ? parsePastedImageUrl(
+                                      clipboard?.getData("text/plain"),
+                                  )
+                                : null;
+                        if (imageUrl && pasteImageRef.current) {
+                            event.preventDefault();
+                            pasteImageRef.current(imageUrl);
+                            return true;
+                        }
+                        return defaultPasteHandler();
+                    },
                     schema: editorSchema,
+                    extensions: [markdownLinkExtension],
+                    links: {
+                        // Clicking a link places the caret in it (which shows
+                        // the link toolbar) instead of leaving the editor for
+                        // a new tab; "Open link" in the toolbar does that.
+                        onClick: () => false,
+                    },
                     uploadFile,
                 }),
             // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,13 +159,77 @@ const PostBodyEditor = forwardRef<PostBodyEditorHandle, PostBodyEditorProps>(
             return () => cancelAnimationFrame(frame);
         }, [editor, onEditorReady]);
 
+        // Newly inserted media can land below the fold; bring it into view so
+        // the writer sees what was added.
+        const revealBlock = useCallback(
+            (blockId: string) => {
+                const reduceMotion = window.matchMedia(
+                    "(prefers-reduced-motion: reduce)",
+                ).matches;
+                requestAnimationFrame(() => {
+                    editor.domElement
+                        ?.querySelector(`[data-id="${blockId}"]`)
+                        ?.scrollIntoView({
+                            behavior: reduceMotion ? "auto" : "smooth",
+                            block: "center",
+                        });
+                });
+            },
+            [editor],
+        );
+
+        const insertBlockAtCursor = useCallback(
+            (block: InsertableBlock) => {
+                let insertedId: string | undefined;
+                try {
+                    const cursor = editor.getTextCursorPosition().block;
+                    const isEmptyParagraph =
+                        Array.isArray(cursor.content) &&
+                        cursor.content.length === 0;
+                    insertedId = isEmptyParagraph
+                        ? editor.updateBlock(cursor.id, block).id
+                        : editor.insertBlocks([block], cursor, "after")[0]?.id;
+                } catch {
+                    const lastBlock =
+                        editor.document[editor.document.length - 1];
+                    insertedId = editor.insertBlocks(
+                        [block],
+                        lastBlock,
+                        "after",
+                    )[0]?.id;
+                }
+                if (insertedId) revealBlock(insertedId);
+            },
+            [editor, revealBlock],
+        );
+
+        useEffect(() => {
+            pasteImageRef.current = (url) =>
+                insertBlockAtCursor({
+                    type: "image",
+                    props: { url, name: nameFromUrl(url) },
+                });
+            return () => {
+                pasteImageRef.current = null;
+            };
+        }, [insertBlockAtCursor]);
+
         useImperativeHandle(
             ref,
             () => ({
                 getSnapshot: () => buildSnapshot(editor),
                 getEditorElement: () => editor.domElement ?? null,
+                replaceContent: ({ deltaJson, html }) => {
+                    const blocks = resolveInitialBlocks(editor, deltaJson, html);
+                    if (blocks) editor.replaceBlocks(editor.document, blocks);
+                },
+                insertImage: ({ url, name }) =>
+                    insertBlockAtCursor({
+                        type: "image",
+                        props: { url, name: name ?? nameFromUrl(url) },
+                    }),
             }),
-            [editor],
+            [editor, insertBlockAtCursor],
         );
 
         // Load once per post key, after the query resolves.
@@ -174,44 +280,6 @@ const PostBodyEditor = forwardRef<PostBodyEditorHandle, PostBodyEditorProps>(
             return () =>
                 window.removeEventListener("unhandledrejection", onRejected);
         }, []);
-
-        // Newly inserted media can land below the fold; bring it into view so
-        // the writer sees what was added.
-        const revealBlock = (blockId: string) => {
-            const reduceMotion = window.matchMedia(
-                "(prefers-reduced-motion: reduce)",
-            ).matches;
-            requestAnimationFrame(() => {
-                editor.domElement
-                    ?.querySelector(`[data-id="${blockId}"]`)
-                    ?.scrollIntoView({
-                        behavior: reduceMotion ? "auto" : "smooth",
-                        block: "center",
-                    });
-            });
-        };
-
-        const insertBlockAtCursor = (block: InsertableBlock) => {
-            let insertedId: string | undefined;
-            try {
-                const cursor = editor.getTextCursorPosition().block;
-                const isEmptyParagraph =
-                    Array.isArray(cursor.content) &&
-                    cursor.content.length === 0;
-                insertedId = isEmptyParagraph
-                    ? editor.updateBlock(cursor.id, block).id
-                    : editor.insertBlocks([block], cursor, "after")[0]?.id;
-            } catch {
-                const lastBlock =
-                    editor.document[editor.document.length - 1];
-                insertedId = editor.insertBlocks(
-                    [block],
-                    lastBlock,
-                    "after",
-                )[0]?.id;
-            }
-            if (insertedId) revealBlock(insertedId);
-        };
 
         const handleInsertMedia = (kind: MediaKind, url: string) => {
             const name = nameFromUrl(url);
@@ -297,7 +365,10 @@ const PostBodyEditor = forwardRef<PostBodyEditorHandle, PostBodyEditorProps>(
                     editor={editor}
                     onChange={handleChange}
                     className="min-h-[50vh]"
-                />
+                    linkToolbar={false}
+                >
+                    <LinkToolbarController linkToolbar={EditorLinkToolbar} />
+                </BlockNoteView>
 
                 <InsertMediaDialog
                     kind={mediaKind}
