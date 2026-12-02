@@ -7,6 +7,7 @@ import { SIDEBAR_COOKIE, SIDEBAR_COOKIE_MAX_AGE } from "@/utils/sidebar";
 import { usePathname } from "next/navigation";
 import {
     BarChart3,
+    Code2,
     FileText,
     Home,
     Images,
@@ -42,6 +43,11 @@ const sidebarNav: SidebarNavItem[] = [
         label: "Tags",
         href: "/admin/main/tags",
         icon: Tags,
+    },
+    {
+        label: "Snippets",
+        href: "/admin/main/snippets",
+        icon: Code2,
     },
     {
         label: "Analytics",

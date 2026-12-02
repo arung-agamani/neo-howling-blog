@@ -16,8 +16,15 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
 
-import { FilterStatus } from "@/components/admin/posts/types";
-import type { Post } from "@/components/admin/posts/types";
+import { FilterStatus, POST_VIEW_MODES } from "@/components/admin/posts/types";
+import type {
+    BulkPostAction,
+    Post,
+    PostViewMode,
+} from "@/components/admin/posts/types";
+import { useBulkPostActions } from "@/components/admin/posts/useBulkPostActions";
+import { usePersistedChoice } from "@/hooks/usePersistedChoice";
+import { DEFAULT_POST_SORT, type PostSort } from "@/lib/postListSort";
 import PostsStats from "@/components/admin/posts/PostsStats";
 import PostsFilters from "@/components/admin/posts/PostsFilters";
 import PostsTable from "@/components/admin/posts/PostsTable";
@@ -49,8 +56,17 @@ export default function PostsPage() {
     const [searchInput, setSearchInput] = useState("");
     const [filterStatus, setFilterStatus] = useState<FilterStatus>("all");
     const [selectedTags, setSelectedTags] = useState<string[]>([]);
+    const [sort, setSort] = useState<PostSort>(DEFAULT_POST_SORT);
     const [page, setPage] = useState(1);
+    const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
+        new Set(),
+    );
     const [confirmTrash, setConfirmTrash] = useState<Post | null>(null);
+    const [viewMode, setViewMode] = usePersistedChoice<PostViewMode>(
+        "admin.posts.viewMode",
+        POST_VIEW_MODES,
+        "cards",
+    );
 
     const searchTerm = useDebouncedValue(searchInput);
 
@@ -60,29 +76,49 @@ export default function PostsPage() {
         status: filterStatus,
         search: searchTerm,
         tags: selectedTags,
+        sortBy: sort.field,
+        sortOrder: sort.order,
         // The admin must be able to see and manage diary posts.
         includeDiary: true,
     });
+
+    const bulk = useBulkPostActions();
 
     const publishMutation = useSetPostPublished();
     const deletedMutation = useSetPostDeleted();
     const purgeMutation = usePurgePost();
 
     // Reset the page in the handlers instead of an effect: an effect would
-    // fire a second query for the stale page after the first one.
+    // fire a second query for the stale page after the first one. The
+    // selection only ever covers the visible page, so it resets with it.
+    const resetPaging = () => {
+        setPage(1);
+        setSelectedIds(new Set());
+    };
+
+    const goToPage = (nextPage: number) => {
+        setPage(nextPage);
+        setSelectedIds(new Set());
+    };
+
     const handleSearchChange = (term: string) => {
         setSearchInput(term);
-        setPage(1);
+        resetPaging();
     };
 
     const handleFilterChange = (status: FilterStatus) => {
         setFilterStatus(status);
-        setPage(1);
+        resetPaging();
     };
 
     const handleTagsChange = (nextTags: string[]) => {
         setSelectedTags(nextTags);
-        setPage(1);
+        resetPaging();
+    };
+
+    const handleSortChange = (nextSort: PostSort) => {
+        setSort(nextSort);
+        resetPaging();
     };
 
     const posts = useMemo(() => data?.data ?? [], [data]);
@@ -103,6 +139,28 @@ export default function PostsPage() {
             : undefined) ??
         (purgeMutation.isPending ? purgeMutation.variables : undefined) ??
         null;
+
+    const handleSelectChange = (post: Post, selected: boolean) => {
+        setSelectedIds((current) => {
+            const next = new Set(current);
+            if (selected) next.add(post.id);
+            else next.delete(post.id);
+            return next;
+        });
+    };
+
+    const handleSelectAll = (selected: boolean) =>
+        setSelectedIds(new Set(selected ? posts.map((post) => post.id) : []));
+
+    const handleBulkAction = async (action: BulkPostAction) => {
+        const chosen = posts.filter((post) => selectedIds.has(post.id));
+        const succeeded = new Set(await bulk.run(action, chosen));
+        // Failed posts stay selected so the action can be retried.
+        setSelectedIds(
+            (current) =>
+                new Set([...current].filter((id) => !succeeded.has(id))),
+        );
+    };
 
     const handleTogglePublish = (post: Post) => {
         const next = !post.isPublished;
@@ -231,6 +289,15 @@ export default function PostsPage() {
                 searchTerm={searchTerm}
                 isFetching={isFetching}
                 busyPostId={busyPostId}
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
+                sort={sort}
+                onSortChange={handleSortChange}
+                selectedIds={selectedIds}
+                onSelectChange={handleSelectChange}
+                onSelectAllChange={handleSelectAll}
+                bulkBusy={bulk.isRunning}
+                onBulkAction={handleBulkAction}
                 onTogglePublish={handleTogglePublish}
                 onRequestTrash={setConfirmTrash}
                 onRestore={handleRestore}
@@ -249,9 +316,7 @@ export default function PostsPage() {
                             variant="outline"
                             size="sm"
                             disabled={!pagination.hasPreviousPage || isFetching}
-                            onClick={() =>
-                                setPage((current) => Math.max(1, current - 1))
-                            }
+                            onClick={() => goToPage(Math.max(1, page - 1))}
                         >
                             <ChevronLeft className="mr-1 h-4 w-4" />
                             Previous
@@ -260,7 +325,7 @@ export default function PostsPage() {
                             variant="outline"
                             size="sm"
                             disabled={!pagination.hasNextPage || isFetching}
-                            onClick={() => setPage((current) => current + 1)}
+                            onClick={() => goToPage(page + 1)}
                         >
                             Next
                             <ChevronRight className="ml-1 h-4 w-4" />

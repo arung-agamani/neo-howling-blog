@@ -9,6 +9,7 @@ import {
 import { CreatePost, CreatePostPayload } from "@/lib/Post";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { parsePostSort, postOrderBy } from "@/lib/postListSort";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -126,6 +127,10 @@ export async function GET(req: NextRequest) {
         : "all";
     const search = searchParams.get("search")?.trim() ?? "";
     const tagParam = searchParams.get("tags") ?? "";
+    const sort = parsePostSort(
+        searchParams.get("sortBy"),
+        searchParams.get("sortOrder"),
+    );
     const selectedTags = tagParam
         .split(",")
         .map((tag) => tag.trim().toLowerCase())
@@ -204,9 +209,7 @@ export async function GET(req: NextRequest) {
                     deleted: true,
                     link: true,
                 },
-                orderBy: {
-                    datePosted: "desc",
-                },
+                orderBy: postOrderBy(sort),
                 skip,
                 take: pageSize,
             }),

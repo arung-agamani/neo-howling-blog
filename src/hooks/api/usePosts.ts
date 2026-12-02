@@ -5,6 +5,7 @@ import {
     useQueryClient,
 } from "@tanstack/react-query";
 import { get, post, patch, del } from "@/lib/ky/client";
+import type { PostSortField, PostSortOrder } from "@/lib/postListSort";
 
 export interface Post {
     id: string;
@@ -57,6 +58,8 @@ export interface PostListParams {
     tags?: string[];
     /** Admin views include diary entries; public lists hide them. */
     includeDiary?: boolean;
+    sortBy?: PostSortField;
+    sortOrder?: PostSortOrder;
 }
 
 export interface CreatePostPayload {
@@ -98,6 +101,8 @@ const fetchPosts = async (
         search.set("tags", params.tags.join(","));
     }
     if (params.includeDiary) search.set("includeDiary", "true");
+    if (params.sortBy) search.set("sortBy", params.sortBy);
+    if (params.sortOrder) search.set("sortOrder", params.sortOrder);
 
     const query = search.toString();
     return await get<PostsResponse>(query ? `posts?${query}` : "posts");

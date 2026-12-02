@@ -8,9 +8,13 @@ import {
     CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Eye, Loader2, Plus } from "lucide-react";
 import { PostsTableProps } from "./types";
 import PostCard from "./PostCard";
+import PostsBulkBar from "./PostsBulkBar";
+import PostsDataTable from "./PostsDataTable";
+import PostsViewControls from "./PostsViewControls";
 
 const EMPTY_COPY: Record<
     PostsTableProps["filterStatus"],
@@ -40,10 +44,16 @@ export default function PostsTable({
     searchTerm,
     isFetching = false,
     busyPostId,
-    onTogglePublish,
-    onRequestTrash,
-    onRestore,
-    onRequestPurge,
+    viewMode,
+    onViewModeChange,
+    sort,
+    onSortChange,
+    selectedIds,
+    onSelectChange,
+    onSelectAllChange,
+    bulkBusy,
+    onBulkAction,
+    ...actions
 }: PostsTableProps) {
     const emptyCopy = searchTerm
         ? {
@@ -52,24 +62,39 @@ export default function PostsTable({
           }
         : EMPTY_COPY[filterStatus];
 
+    const selectedCount = posts.filter((post) =>
+        selectedIds.has(post.id),
+    ).length;
+    const allSelected = posts.length > 0 && selectedCount === posts.length;
+
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                    {filterStatus === "trash" ? "Trash" : "All Posts"} (
-                    {posts.length})
-                    {isFetching && (
-                        <Loader2
-                            className="h-3.5 w-3.5 animate-spin text-muted-foreground"
-                            aria-label="Updating results"
-                        />
-                    )}
-                </CardTitle>
-                <CardDescription>
-                    {posts.length === 0
-                        ? "Nothing to show"
-                        : "Post actions apply immediately; destructive actions ask for confirmation."}
-                </CardDescription>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1.5">
+                        <CardTitle className="flex items-center gap-2">
+                            {filterStatus === "trash" ? "Trash" : "All Posts"}{" "}
+                            ({posts.length})
+                            {isFetching && (
+                                <Loader2
+                                    className="h-3.5 w-3.5 animate-spin text-muted-foreground"
+                                    aria-label="Updating results"
+                                />
+                            )}
+                        </CardTitle>
+                        <CardDescription>
+                            {posts.length === 0
+                                ? "Nothing to show"
+                                : "Post actions apply immediately; destructive actions ask for confirmation."}
+                        </CardDescription>
+                    </div>
+                    <PostsViewControls
+                        sort={sort}
+                        onSortChange={onSortChange}
+                        viewMode={viewMode}
+                        onViewModeChange={onViewModeChange}
+                    />
+                </div>
             </CardHeader>
             <CardContent>
                 {posts.length === 0 ? (
@@ -94,17 +119,51 @@ export default function PostsTable({
                     </div>
                 ) : (
                     <div className="space-y-4">
-                        {posts.map((post) => (
-                            <PostCard
-                                key={post.id}
-                                post={post}
-                                busy={busyPostId === post.id}
-                                onTogglePublish={onTogglePublish}
-                                onRequestTrash={onRequestTrash}
-                                onRestore={onRestore}
-                                onRequestPurge={onRequestPurge}
+                        <div className="flex min-h-9 flex-wrap items-center gap-2">
+                            <Checkbox
+                                checked={allSelected}
+                                onCheckedChange={(checked) =>
+                                    onSelectAllChange(checked === true)
+                                }
+                                aria-label="Select all posts on this page"
                             />
-                        ))}
+                            <span className="mr-2 text-sm text-muted-foreground">
+                                {selectedCount > 0
+                                    ? `${selectedCount} selected`
+                                    : "Select all on this page"}
+                            </span>
+                            {selectedCount > 0 && (
+                                <PostsBulkBar
+                                    count={selectedCount}
+                                    inTrash={filterStatus === "trash"}
+                                    busy={bulkBusy}
+                                    onAction={onBulkAction}
+                                />
+                            )}
+                        </div>
+
+                        {viewMode === "table" ? (
+                            <PostsDataTable
+                                posts={posts}
+                                busyPostId={busyPostId}
+                                selectedIds={selectedIds}
+                                onSelectChange={onSelectChange}
+                                {...actions}
+                            />
+                        ) : (
+                            <div className="space-y-4">
+                                {posts.map((post) => (
+                                    <PostCard
+                                        key={post.id}
+                                        post={post}
+                                        busy={busyPostId === post.id}
+                                        selected={selectedIds.has(post.id)}
+                                        onSelectChange={onSelectChange}
+                                        {...actions}
+                                    />
+                                ))}
+                            </div>
+                        )}
                     </div>
                 )}
             </CardContent>

@@ -13,12 +13,6 @@ export interface Snippet {
     ownerId: string;
 }
 
-export interface SnippetsResponse {
-    success: boolean;
-    errors?: any[];
-    data?: Snippet[];
-}
-
 export interface SnippetResponse {
     success: boolean;
     message?: string;
@@ -45,8 +39,8 @@ export const snippetsKeys = {
 
 // Fetch snippets function
 const fetchSnippets = async (): Promise<Snippet[]> => {
-    const response = await get<SnippetsResponse>("snippets");
-    return response.data || [];
+    // The list endpoint returns the array itself, not a `{ data }` envelope.
+    return await get<Snippet[]>("snippets");
 };
 
 // Fetch single snippet function

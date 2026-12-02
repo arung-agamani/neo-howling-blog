@@ -1,3 +1,5 @@
+import type { PostSort } from "@/lib/postListSort";
+
 export interface Post {
     id: string;
     title: string;
@@ -14,6 +16,16 @@ export interface Post {
 
 export type FilterStatus = "all" | "published" | "draft" | "trash";
 
+export const POST_VIEW_MODES = ["cards", "table"] as const;
+export type PostViewMode = (typeof POST_VIEW_MODES)[number];
+
+export type BulkPostAction =
+    | "publish"
+    | "unpublish"
+    | "trash"
+    | "restore"
+    | "purge";
+
 export interface PostsCounts {
     all: number;
     published: number;
@@ -26,26 +38,36 @@ export interface PostsStatsProps {
     isLoading?: boolean;
 }
 
-export interface PostsTableProps {
-    posts: Post[];
-    filterStatus: FilterStatus;
-    searchTerm?: string;
-    /** Background refetch in progress; the current results stay visible. */
-    isFetching?: boolean;
-    busyPostId?: string | null;
+export interface PostActionHandlers {
     onTogglePublish: (post: Post) => void;
     onRequestTrash: (post: Post) => void;
     onRestore: (post: Post) => void;
     onRequestPurge: (post: Post) => void;
 }
 
-export interface PostCardProps {
+export interface PostsTableProps extends PostActionHandlers {
+    posts: Post[];
+    filterStatus: FilterStatus;
+    searchTerm?: string;
+    /** Background refetch in progress; the current results stay visible. */
+    isFetching?: boolean;
+    busyPostId?: string | null;
+    viewMode: PostViewMode;
+    onViewModeChange: (mode: PostViewMode) => void;
+    sort: PostSort;
+    onSortChange: (sort: PostSort) => void;
+    selectedIds: ReadonlySet<string>;
+    onSelectChange: (post: Post, selected: boolean) => void;
+    onSelectAllChange: (selected: boolean) => void;
+    bulkBusy: boolean;
+    onBulkAction: (action: BulkPostAction) => void;
+}
+
+export interface PostCardProps extends PostActionHandlers {
     post: Post;
     busy?: boolean;
-    onTogglePublish: (post: Post) => void;
-    onRequestTrash: (post: Post) => void;
-    onRestore: (post: Post) => void;
-    onRequestPurge: (post: Post) => void;
+    selected: boolean;
+    onSelectChange: (post: Post, selected: boolean) => void;
 }
 
 export interface PostsFiltersProps {
