@@ -11,10 +11,14 @@ import {
 import ConfigManagement from "@/components/admin/settings/ConfigManagement";
 import UploadSettings from "@/components/admin/settings/UploadSettings";
 import ThemeSettings from "@/components/admin/settings/ThemeSettings";
+import GallerySettings from "@/components/admin/settings/GallerySettings";
+
+// Tabs stay mounted (hidden when inactive) so unsaved edits survive switching tabs.
+const TAB_CONTENT_CLASS = "space-y-4 data-[state=inactive]:hidden";
 
 export default function SettingsPage() {
     return (
-        <div className="space-y-6 p-6">
+        <div className="flex-1 space-y-6 p-6">
             <div>
                 <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
                 <p className="text-muted-foreground">
@@ -23,19 +27,22 @@ export default function SettingsPage() {
             </div>
 
             <Tabs defaultValue="config" className="space-y-4">
-                <TabsList>
-                    <TabsTrigger value="config">Configuration</TabsTrigger>
-                    <TabsTrigger value="uploads">Editor Uploads</TabsTrigger>
-                    <TabsTrigger value="appearance">Appearance</TabsTrigger>
-                    <TabsTrigger value="general" disabled>
-                        General Settings
-                    </TabsTrigger>
-                    <TabsTrigger value="security" disabled>
-                        Security
-                    </TabsTrigger>
-                </TabsList>
+                <div className="max-w-full overflow-x-auto">
+                    <TabsList className="w-max">
+                        <TabsTrigger value="config">Configuration</TabsTrigger>
+                        <TabsTrigger value="uploads">Editor Uploads</TabsTrigger>
+                        <TabsTrigger value="appearance">Appearance</TabsTrigger>
+                        <TabsTrigger value="gallery">Gallery</TabsTrigger>
+                        <TabsTrigger value="general" disabled>
+                            General Settings
+                        </TabsTrigger>
+                        <TabsTrigger value="security" disabled>
+                            Security
+                        </TabsTrigger>
+                    </TabsList>
+                </div>
 
-                <TabsContent value="config" className="space-y-4">
+                <TabsContent value="config" forceMount className={TAB_CONTENT_CLASS}>
                     <Card>
                         <CardHeader>
                             <CardTitle>Configuration Management</CardTitle>
@@ -51,7 +58,7 @@ export default function SettingsPage() {
                     </Card>
                 </TabsContent>
 
-                <TabsContent value="uploads" className="space-y-4">
+                <TabsContent value="uploads" forceMount className={TAB_CONTENT_CLASS}>
                     <Card>
                         <CardHeader>
                             <CardTitle>Editor Paste/Drop Uploads</CardTitle>
@@ -68,7 +75,7 @@ export default function SettingsPage() {
                     </Card>
                 </TabsContent>
 
-                <TabsContent value="appearance" className="space-y-4">
+                <TabsContent value="appearance" forceMount className={TAB_CONTENT_CLASS}>
                     <Card>
                         <CardHeader>
                             <CardTitle>Appearance</CardTitle>
@@ -81,6 +88,21 @@ export default function SettingsPage() {
                         </CardHeader>
                         <CardContent>
                             <ThemeSettings />
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                <TabsContent value="gallery" forceMount className={TAB_CONTENT_CLASS}>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Gallery</CardTitle>
+                            <CardDescription>
+                                Control the visual appearance of the public
+                                gallery page.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <GallerySettings />
                         </CardContent>
                     </Card>
                 </TabsContent>

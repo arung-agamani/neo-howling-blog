@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, RotateCcw, Save, Undo2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, RotateCcw, Save, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -253,14 +253,17 @@ export default function ThemeSettings() {
                     ))}
                 </div>
 
-                <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
                     {isDirty ? (
                         <>
                             <span className="h-2 w-2 rounded-full bg-amber-500" />
                             Unsaved changes
                         </>
                     ) : (
-                        "Saved"
+                        <>
+                            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                            All changes saved
+                        </>
                     )}
                 </p>
 
