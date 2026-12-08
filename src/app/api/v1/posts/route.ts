@@ -10,6 +10,7 @@ import { CreatePost, CreatePostPayload } from "@/lib/Post";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { parsePostSort, postOrderBy } from "@/lib/postListSort";
+import { withoutDiary } from "@/lib/diary";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -23,9 +24,6 @@ const CreatePostSchema = z.object({
     blogContent: z.string(),
     blogContentDelta: z.string().optional(),
 }) satisfies z.ZodType<CreatePostPayload>;
-
-// Diary tags - posts with ALL of these tags are considered diary entries
-const DIARY_TAGS = ["log", "diary", "nikki"];
 
 const POST_STATUSES = ["all", "published", "draft", "trash"] as const;
 
@@ -138,13 +136,7 @@ export async function GET(req: NextRequest) {
 
     // Public lists hide diary entries unless asked. Admin views pass
     // includeDiary=true so every post stays manageable.
-    const baseFilter: Prisma.postsWhereInput = includeDiary
-        ? {}
-        : {
-              NOT: {
-                  AND: DIARY_TAGS.map((tag) => ({ tags: { has: tag } })),
-              },
-          };
+    const baseFilter: Prisma.postsWhereInput = includeDiary ? {} : withoutDiary;
 
     const statusFilter = (value: PostStatus): Prisma.postsWhereInput => {
         if (value === "trash") return { deleted: true };

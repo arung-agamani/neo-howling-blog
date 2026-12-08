@@ -1,20 +1,13 @@
-import React from "react";
-import Link from "next/link";
+import React, { cache } from "react";
 import { notFound } from "next/navigation";
 import prisma from "@/utils/prisma";
 import { slugFromTitle } from "@/utils/slug";
-import {
-    Heading,
-    Lead,
-    Muted,
-} from "@/components/Typography";
-import PostContentRenderer from "@/components/PostContentRenderer";
-import RecommendedPosts from "@/components/UserPageV2/RecommendedPost";
 import { Metadata } from "next";
-import PageReadySignal from "@/components/UserPageV2/PageReadySignal";
-import { PostViewTracker } from "@/hooks/usePageView";
+import PersonalityPostView from "@/components/site/PersonalityPostView";
+import SimplePostView from "@/components/site/SimplePostView";
+import { getSiteMode } from "@/lib/siteMode.server";
 
-async function findPostByIdentifier(identifier: string) {
+async function lookupPost(identifier: string) {
     // Route params arrive decoded; a literal "%" in a legacy slug would make
     // decodeURIComponent throw, so fall back to the raw value.
     let decodedIdentifier = identifier;
@@ -81,6 +74,9 @@ async function findPostByIdentifier(identifier: string) {
     return postBySlug || null;
 }
 
+// Metadata and page both need the post; share one lookup per request.
+const findPostByIdentifier = cache(lookupPost);
+
 export async function generateMetadata(props: {
     params: Promise<{ identifier: string }>;
 }): Promise<Metadata> {
@@ -119,49 +115,15 @@ export default async function PostDetailPage({
     params: Promise<{ identifier: string }>;
 }) {
     const { identifier } = await params;
-    const postData = await findPostByIdentifier(identifier);
+    const [postData, mode] = await Promise.all([
+        findPostByIdentifier(identifier),
+        getSiteMode(),
+    ]);
     if (!postData) notFound();
 
-    return (
-        <PageReadySignal>
-            <PostViewTracker postId={postData.id} />
-            <div className="p-6 bg-white/85 contrast:bg-white dark:bg-slate-800/55 dark:contrast:bg-slate-800 shadow">
-                <nav aria-label="breadcrumb">
-                    <ol className="flex space-x-2 text-sm">
-                        <li>
-                            <Link
-                                href="/"
-                                className="text-blue-600 dark:text-blue-400 hover:underline"
-                            >
-                                Home
-                            </Link>
-                        </li>
-                        <li>
-                            <span className="text-gray-400 dark:text-gray-500">
-                                /
-                            </span>
-                        </li>
-                        <li
-                            aria-current="page"
-                            className="text-gray-700 dark:text-gray-200 font-semibold"
-                        >
-                            {identifier}
-                        </li>
-                    </ol>
-                </nav>
-                <Heading className="mt-4 mb-2">{postData?.title}</Heading>
-                <Lead>{postData?.description}</Lead>
-                <Muted>
-                    Published at:{" "}
-                    {new Date(postData?.datePosted || "").toLocaleString(
-                        "en",
-                    )}{" "}
-                </Muted>
-                <div className="dark:border-b-slate-700 border-b-slate-300 border-b" />
-                <PostContentRenderer html={postData?.blogContent ?? ""} />
-                <hr />
-                <RecommendedPosts postId={identifier} />
-            </div>
-        </PageReadySignal>
+    return mode === "simple" ? (
+        <SimplePostView post={postData} />
+    ) : (
+        <PersonalityPostView post={postData} identifier={identifier} />
     );
 }

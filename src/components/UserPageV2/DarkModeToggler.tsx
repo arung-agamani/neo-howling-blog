@@ -5,11 +5,13 @@ import { useTheme } from "next-themes";
 import React, { useEffect, useState } from "react";
 import { Text } from "../Typography";
 import { Switch } from "../ui/switch";
+import { useSiteModeSetter } from "../site/useSiteModeSetter";
 
 const DarkModeToggler = () => {
     const theme = useTheme();
     const [mounted, setMounted] = useState(false);
     const { contrast, setContrast, showDiary, setShowDiary } = usePreferences();
+    const setSiteMode = useSiteModeSetter();
     useEffect(() => {
         (async () => {
             setMounted(true);
@@ -56,6 +58,13 @@ const DarkModeToggler = () => {
                     }}
                 />
                 <Text>Show Diary Entries</Text>
+            </div>
+            <div className="flex items-center my-4 gap-x-2">
+                <Switch
+                    checked={false}
+                    onCheckedChange={() => setSiteMode("simple")}
+                />
+                <Text>Simple Layout</Text>
             </div>
         </>
     );

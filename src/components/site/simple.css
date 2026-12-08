@@ -1,0 +1,200 @@
+/*
+ * Simple mode palette and article typography. Everything is scoped to
+ * html[data-site-mode="simple"] so personality mode is untouched.
+ *
+ * Colours: text is a soft charcoal on a warm off-white (never #000 on #fff),
+ * and light grey on a dark slate in dark mode (never #fff on #000). Body text
+ * stays around 10-12:1 contrast, secondary text above 4.5:1.
+ */
+html[data-site-mode="simple"] {
+    --background: 40 20% 97.5%;
+    --foreground: 220 12% 20%;
+    --muted: 40 14% 93%;
+    --muted-foreground: 220 8% 40%;
+    --border: 40 10% 87%;
+    --simple-link: 214 55% 38%;
+}
+
+html[data-site-mode="simple"].dark {
+    --background: 220 13% 12%;
+    --foreground: 220 10% 80%;
+    --muted: 220 12% 17%;
+    --muted-foreground: 220 9% 62%;
+    --border: 220 10% 23%;
+    --simple-link: 212 62% 72%;
+}
+
+html[data-site-mode="simple"] .simple-root {
+    font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* Small labels (tags, dates, nav) take the tech-blog monospace accent. */
+html[data-site-mode="simple"] .simple-mono {
+    font-family: var(--font-mono), ui-monospace, monospace;
+    letter-spacing: -0.01em;
+}
+
+html[data-site-mode="simple"] h1,
+html[data-site-mode="simple"] h2,
+html[data-site-mode="simple"] h3 {
+    text-wrap: balance;
+}
+
+/* ---- Article body: serif, ~70 characters per line, generous leading ---- */
+html[data-site-mode="simple"] .simple-prose {
+    font-family: var(--font-serif), Georgia, serif;
+    font-size: 1.1875rem;
+    line-height: 1.75;
+    color: hsl(var(--foreground));
+    hyphens: manual;
+}
+
+/* The shared renderer hard-codes slate text colours; defer to the palette. */
+html[data-site-mode="simple"] .simple-prose :is(p, li, h1, h2, h3, h4, h5, h6, ul, ol) {
+    color: inherit;
+}
+
+html[data-site-mode="simple"] .simple-prose p {
+    margin-bottom: 1.5rem;
+    line-height: 1.75;
+    text-wrap: pretty;
+}
+
+html[data-site-mode="simple"] .simple-prose :is(h1, h2, h3, h4, h5, h6) {
+    font-family: var(--font-sans), system-ui, sans-serif;
+    margin-top: 2.75rem;
+    margin-bottom: 0.875rem;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+}
+
+html[data-site-mode="simple"] .simple-prose h2 {
+    font-size: 1.625rem;
+}
+
+html[data-site-mode="simple"] .simple-prose h3 {
+    font-size: 1.3125rem;
+}
+
+/* Indent with padding so the bullets/numbers sit inside the text column. */
+html[data-site-mode="simple"] .simple-prose :is(ul, ol) {
+    margin: 1.25rem 0 1.5rem;
+    padding-left: 1.5rem;
+}
+
+html[data-site-mode="simple"] .simple-prose ul {
+    list-style-type: disc;
+}
+
+html[data-site-mode="simple"] .simple-prose ol {
+    list-style-type: decimal;
+}
+
+html[data-site-mode="simple"] .simple-prose li {
+    line-height: 1.7;
+    padding-left: 0.25rem;
+}
+
+/* Editors wrap list text in <p>; do not let paragraph spacing double up. */
+html[data-site-mode="simple"] .simple-prose li > p {
+    margin-bottom: 0.5rem;
+}
+
+html[data-site-mode="simple"] .simple-prose li > p:last-child {
+    margin-bottom: 0;
+}
+
+/* The shared renderer tints list items blue on hover; keep them calm. */
+html[data-site-mode="simple"] .simple-prose li:hover {
+    color: inherit;
+}
+
+html[data-site-mode="simple"] .simple-prose a {
+    color: hsl(var(--simple-link));
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+
+html[data-site-mode="simple"] .simple-prose a:hover {
+    text-decoration-thickness: 2px;
+}
+
+html[data-site-mode="simple"] .simple-prose img {
+    max-width: 100%;
+    height: auto;
+    margin: 2rem auto;
+    border-radius: 0.5rem;
+}
+
+html[data-site-mode="simple"] .simple-prose pre {
+    margin: 1.75rem 0;
+    padding: 1rem 1.125rem;
+    overflow-x: auto;
+    border-radius: 0.5rem;
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--muted));
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    line-height: 1.65;
+}
+
+html[data-site-mode="simple"] .simple-prose :not(pre) > code {
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.25rem;
+    background: hsl(var(--muted));
+    color: hsl(var(--foreground));
+    font-size: 0.875em;
+}
+
+html[data-site-mode="simple"] .simple-prose code,
+html[data-site-mode="simple"] .simple-prose pre {
+    font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+html[data-site-mode="simple"] .simple-prose blockquote {
+    margin: 2rem 0;
+    padding-left: 1.25rem;
+    border-left: 3px solid hsl(var(--border));
+    font-style: normal;
+}
+
+html[data-site-mode="simple"] .simple-prose blockquote * {
+    color: hsl(var(--muted-foreground));
+}
+
+html[data-site-mode="simple"] .simple-prose table {
+    display: block;
+    width: 100%;
+    margin: 1.75rem 0;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 0.95rem;
+}
+
+html[data-site-mode="simple"] .simple-prose :is(th, td) {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid hsl(var(--border));
+}
+
+html[data-site-mode="simple"] .simple-prose hr {
+    margin: 2.5rem 0;
+    border-color: hsl(var(--border));
+}
+
+/* Quiet list markers instead of the renderer's saturated blue. */
+html[data-site-mode="simple"] .simple-prose li::marker {
+    color: hsl(var(--muted-foreground));
+}
+
+/* Anchor jumps (the contents rail) land below the sticky header, smoothly. */
+html[data-site-mode="simple"] .simple-prose :is(h1, h2, h3, h4, h5, h6) {
+    scroll-margin-top: 5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html[data-site-mode="simple"] {
+        scroll-behavior: smooth;
+    }
+}
