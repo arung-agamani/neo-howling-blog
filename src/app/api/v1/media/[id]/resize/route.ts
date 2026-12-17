@@ -1,10 +1,9 @@
 import {
     InternalServerError,
-    Unauthorized,
     BadRequest,
     NotFound,
 } from "@/app/api/responses";
-import { verifyRole } from "@/hooks/useRoleAuth";
+import { withAccess } from "@/lib/v2auth";
 import { assetService } from "@/services/AssetService";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -20,14 +19,10 @@ const ResizeImageSchema = z.object({
 });
 
 // POST /api/v1/media/[id]/resize - Resize an image asset
-export async function POST(
+async function handlePost(
     req: NextRequest,
     props: { params: Promise<{ id: string }> }
 ) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
     try {
         const params = await props.params;
         const body = await req.json();
@@ -71,3 +66,8 @@ export async function POST(
         });
     }
 }
+
+export const POST = withAccess(
+    { roles: ["admin", "editor"], permission: "media:write" },
+    handlePost,
+);

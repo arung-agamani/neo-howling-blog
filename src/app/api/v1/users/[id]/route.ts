@@ -12,6 +12,7 @@ import {
     NotFound,
     Unauthorized,
 } from "@/app/api/responses";
+import { withAccess } from "@/lib/v2auth";
 
 const userSelect = {
     id: true,
@@ -61,14 +62,11 @@ function isMissingRecord(error: unknown) {
     );
 }
 
-export async function GET(
+async function handleGet(
     req: NextRequest,
     props: { params: Promise<{ id: string }> },
 ) {
     const params = await props.params;
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
 
     try {
         const user = await prisma.users.findUnique({
@@ -185,3 +183,8 @@ export async function DELETE(
         return InternalServerError({ message: "Failed to delete user" });
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "users:read" },
+    handleGet,
+);

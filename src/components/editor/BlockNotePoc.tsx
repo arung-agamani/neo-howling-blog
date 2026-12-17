@@ -13,7 +13,7 @@ import InsertMediaDialog, { nameFromUrl } from "./InsertMediaDialog";
 import type { MediaKind } from "./InsertMediaDialog";
 import { useInstantImageUpload } from "./useInstantImageUpload";
 import { OPTIMISTIC_UPLOAD_LIMITS } from "./uploadEditorImage";
-import { useEditorUploadConfig } from "@/hooks/api/useEditorUploadConfig";
+import { useUploadConfig } from "@/hooks/api/useUploadConfig";
 import { blocksToCleanHtml } from "./blocksToCleanHtml";
 import PostContentRenderer from "@/components/PostContentRenderer";
 import InsertYouTubeDialog from "./InsertYouTubeDialog";
@@ -43,7 +43,7 @@ const BlockNotePoc: React.FC<BlockNotePocProps> = ({
     const [mediaKind, setMediaKind] = useState<MediaKind | null>(null);
     const [youtubeOpen, setYoutubeOpen] = useState(false);
 
-    const { data: uploadConfig } = useEditorUploadConfig();
+    const { data: uploadConfig } = useUploadConfig("editor");
     // Optimistic defaults until config loads; the server enforces the real
     // limits, and a failed config fetch must not disable pasting.
     const limits = useMemo(

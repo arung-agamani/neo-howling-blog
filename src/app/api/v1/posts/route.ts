@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/utils/prisma";
-import { verifyRole } from "@/hooks/useRoleAuth";
 import {
     BadRequest,
     InternalServerError,
-    Unauthorized,
 } from "@/app/api/responses";
 import { CreatePost, CreatePostPayload } from "@/lib/Post";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { parsePostSort, postOrderBy } from "@/lib/postListSort";
 import { withoutDiary } from "@/lib/diary";
+import { withAccess } from "@/lib/v2auth";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -239,11 +238,7 @@ export async function GET(req: NextRequest) {
 }
 
 // POST /api/v1/posts (create new post)
-export async function POST(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
+async function handlePost(req: NextRequest) {
     try {
         const body = await req.json();
         const validate = CreatePostSchema.safeParse(body);
@@ -271,3 +266,8 @@ export async function POST(req: NextRequest) {
         });
     }
 }
+
+export const POST = withAccess(
+    { roles: ["admin", "editor"], permission: "posts:write" },
+    handlePost,
+);

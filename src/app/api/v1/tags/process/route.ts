@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/utils/prisma";
+import { withAccess } from "@/lib/v2auth";
 
 // POST /api/v1/tags/process (recalculate tags and optionally cleanup orphaned tags)
-export async function POST(req: NextRequest) {
+async function handlePost(req: NextRequest) {
     try {
         const searchParams = req.nextUrl.searchParams;
         const cleanupOrphaned = searchParams.get("cleanupOrphaned") === "true";
@@ -174,7 +175,7 @@ export async function POST(req: NextRequest) {
 }
 
 // GET /api/v1/tags/process (get processing stats without actually processing)
-export async function GET() {
+async function handleGet() {
     try {
         const [totalTags, activeTags, totalPosts] = await Promise.all([
             prisma.tags.count(),
@@ -198,3 +199,12 @@ export async function GET() {
         );
     }
 }
+
+export const POST = withAccess(
+    { roles: ["admin", "editor"], permission: "tags:write" },
+    handlePost,
+);
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "tags:read" },
+    handleGet,
+);

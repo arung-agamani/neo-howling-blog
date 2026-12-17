@@ -207,6 +207,14 @@ export const IMAGE_SIZES = {
 // Using -1 to represent "not deleted" (deletedAt is Unix timestamp)
 export const NOT_DELETED_DATE = -1;
 
+/** The uploaded bytes are not a decodable image despite an image MIME type. */
+export class InvalidImageError extends Error {
+    constructor() {
+        super("File is not a valid image");
+        this.name = "InvalidImageError";
+    }
+}
+
 export class AssetService {
     private db: PrismaClient;
     private bucketName: string;
@@ -541,6 +549,56 @@ export class AssetService {
         }
 
         return asset;
+    }
+
+    /**
+     * Store a server-side buffer and run it through the same pipeline as a
+     * presigned upload: pending record, S3 put, then `processUpload`
+     * (metadata, post-processing chain, optional thumbnail).
+     * Raster images that sharp cannot decode are rejected with
+     * `InvalidImageError` before anything is stored.
+     */
+    async ingestBuffer(
+        params: {
+            file: Buffer;
+            filename: string;
+            mimeType: string;
+            uploaderId: string;
+            folder?: string;
+            tags?: string[];
+            metadata?: Record<string, any>;
+        },
+        options: ProcessUploadParams = {},
+    ) {
+        const { file, filename, mimeType, uploaderId } = params;
+
+        if (
+            mimeType.startsWith("image/") &&
+            mimeType !== "image/svg+xml"
+        ) {
+            try {
+                await this.imageService.getMetadata(file);
+            } catch {
+                throw new InvalidImageError();
+            }
+        }
+
+        const { assetId, storageKey } = await this.initiateUpload({
+            filename,
+            mimeType,
+            fileSize: file.length,
+            uploaderId,
+            folder: params.folder,
+            tags: params.tags,
+            metadata: params.metadata,
+        });
+
+        await this.uploadToS3(file, storageKey, mimeType, {
+            originalFilename: filename,
+            uploadedBy: uploaderId,
+        });
+
+        return this.processUpload(assetId, options);
     }
 
     /**

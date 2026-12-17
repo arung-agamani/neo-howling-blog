@@ -17,7 +17,7 @@ import "@blocknote/shadcn/style.css";
 import "./editor.css";
 import { AlertCircle, Film, Music, Youtube } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useEditorUploadConfig } from "@/hooks/api/useEditorUploadConfig";
+import { useUploadConfig } from "@/hooks/api/useUploadConfig";
 import { useInstantImageUpload } from "./useInstantImageUpload";
 import { OPTIMISTIC_UPLOAD_LIMITS } from "./uploadEditorImage";
 import { EditorLinkToolbar } from "./EditorLinkToolbar";
@@ -90,7 +90,7 @@ const PostBodyEditor = forwardRef<PostBodyEditorHandle, PostBodyEditorProps>(
         const [mediaKind, setMediaKind] = useState<MediaKind | null>(null);
         const [youtubeOpen, setYoutubeOpen] = useState(false);
 
-        const { data: uploadConfig } = useEditorUploadConfig();
+        const { data: uploadConfig } = useUploadConfig("editor");
         const limits = useMemo(
             () =>
                 uploadConfig

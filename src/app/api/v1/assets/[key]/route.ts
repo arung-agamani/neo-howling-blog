@@ -1,5 +1,4 @@
-import { InternalServerError, Unauthorized } from "@/app/api/responses";
-import { verifyRole } from "@/hooks/useRoleAuth";
+import { InternalServerError } from "@/app/api/responses";
 import {
     S3Client,
     GetObjectCommand,
@@ -7,6 +6,7 @@ import {
     S3ServiceException,
 } from "@aws-sdk/client-s3";
 import { NextRequest, NextResponse } from "next/server";
+import { withAccess } from "@/lib/v2auth";
 
 const client = new S3Client({
     region: "ap-southeast-1",
@@ -17,11 +17,8 @@ const client = new S3Client({
 });
 
 // GET /api/v1/assets/[key] (fetch asset metadata)
-export async function GET(req: NextRequest, props: { params: Promise<{ key: string }> }) {
+async function handleGet(req: NextRequest, props: { params: Promise<{ key: string }> }) {
     const params = await props.params;
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
     try {
         const command = new GetObjectCommand({
             Bucket: process.env.BUCKET_NAME,
@@ -45,11 +42,8 @@ export async function GET(req: NextRequest, props: { params: Promise<{ key: stri
 }
 
 // DELETE /api/v1/assets/[key]
-export async function DELETE(req: NextRequest, props: { params: Promise<{ key: string }> }) {
+async function handleDelete(req: NextRequest, props: { params: Promise<{ key: string }> }) {
     const params = await props.params;
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
     try {
         const command = new DeleteObjectCommand({
             Bucket: process.env.BUCKET_NAME,
@@ -68,3 +62,12 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ key: s
         return InternalServerError({ message });
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "assets:read" },
+    handleGet,
+);
+export const DELETE = withAccess(
+    { roles: ["admin", "editor"], permission: "assets:delete" },
+    handleDelete,
+);

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/utils/prisma";
 import { z } from "zod";
+import { withAccess } from "@/lib/v2auth";
 
 // Validation schema for merging tags
 const MergeTagsSchema = z.object({
@@ -13,7 +14,7 @@ const MergeTagsSchema = z.object({
 });
 
 // POST /api/v1/tags/merge (merge multiple tags into one)
-export async function POST(req: NextRequest) {
+async function handlePost(req: NextRequest) {
     try {
         const body = await req.json();
 
@@ -202,7 +203,7 @@ export async function POST(req: NextRequest) {
 }
 
 // GET /api/v1/tags/merge (preview merge operation)
-export async function GET(req: NextRequest) {
+async function handleGet(req: NextRequest) {
     try {
         const searchParams = req.nextUrl.searchParams;
         const sourceTagsParam = searchParams.get("sourceTags");
@@ -289,3 +290,12 @@ export async function GET(req: NextRequest) {
         );
     }
 }
+
+export const POST = withAccess(
+    { roles: ["admin", "editor"], permission: "tags:write" },
+    handlePost,
+);
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "tags:read" },
+    handleGet,
+);

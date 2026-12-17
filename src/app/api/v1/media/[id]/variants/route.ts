@@ -1,10 +1,9 @@
 import {
     InternalServerError,
-    Unauthorized,
     BadRequest,
     NotFound,
 } from "@/app/api/responses";
-import { verifyRole } from "@/hooks/useRoleAuth";
+import { withAccess } from "@/lib/v2auth";
 import { assetService } from "@/services/AssetService";
 import { IMAGE_SIZE_PRESETS } from "@/services/ImageService";
 import { NextRequest, NextResponse } from "next/server";
@@ -31,14 +30,10 @@ const DeleteVariantSchema = z.object({
 });
 
 // GET /api/v1/media/[id]/variants - List all variants for a media item
-export async function GET(
+async function handleGet(
     req: NextRequest,
     props: { params: Promise<{ id: string }> },
 ) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
     try {
         const params = await props.params;
 
@@ -66,14 +61,10 @@ export async function GET(
 }
 
 // POST /api/v1/media/[id]/variants - Generate variants for an image
-export async function POST(
+async function handlePost(
     req: NextRequest,
     props: { params: Promise<{ id: string }> },
 ) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
     try {
         const params = await props.params;
         const body = await req.json();
@@ -133,14 +124,10 @@ export async function POST(
 }
 
 // DELETE /api/v1/media/[id]/variants - Delete a specific variant by name
-export async function DELETE(
+async function handleDelete(
     req: NextRequest,
     props: { params: Promise<{ id: string }> },
 ) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
     try {
         const params = await props.params;
         const body = await req.json();
@@ -188,3 +175,18 @@ export async function DELETE(
         });
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "media:read" },
+    handleGet,
+);
+
+export const POST = withAccess(
+    { roles: ["admin", "editor"], permission: "media:write" },
+    handlePost,
+);
+
+export const DELETE = withAccess(
+    { roles: ["admin", "editor"], permission: "media:delete" },
+    handleDelete,
+);

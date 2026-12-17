@@ -4,9 +4,13 @@ import {
     BadRequest,
     NotFound,
 } from "@/app/api/responses";
-import { verifyRole } from "@/hooks/useRoleAuth";
+import { validateScopesForRole } from "@/lib/apiKeys/permissions";
+import {
+    API_KEY_SELECT,
+    API_KEY_SELECT_WITH_OWNER,
+    getKeyManager,
+} from "@/lib/apiKeys/management";
 import prisma from "@/utils/prisma";
-import { getToken } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
 
 // GET /api/v1/api-keys/[id] - Get API key details including usage logs
@@ -14,33 +18,15 @@ export async function GET(
     req: NextRequest,
     { params }: { params: Promise<{ id: string }> },
 ) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-    if (!token?.sub) {
-        return Unauthorized();
-    }
+    const manager = await getKeyManager(req);
+    if (!manager) return Unauthorized();
 
     const { id } = await params;
 
     try {
         const apiKey = await prisma.apiKeys.findFirst({
-            where: { id, userId: token.sub },
-            select: {
-                id: true,
-                name: true,
-                description: true,
-                keyPrefix: true,
-                scopes: true,
-                createdAt: true,
-                lastUsedAt: true,
-                expiresAt: true,
-                usageCount: true,
-                isActive: true,
-                revokedAt: true,
-            },
+            where: manager.isAdmin ? { id } : { id, userId: manager.userId },
+            select: manager.isAdmin ? API_KEY_SELECT_WITH_OWNER : API_KEY_SELECT,
         });
 
         if (!apiKey) {
@@ -100,26 +86,20 @@ export async function GET(
     }
 }
 
-// PATCH /api/v1/api-keys/[id] - Update API key name/description
+// PATCH /api/v1/api-keys/[id] - Update name, description, scopes or expiry (owner only)
 export async function PATCH(
     req: NextRequest,
     { params }: { params: Promise<{ id: string }> },
 ) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-    if (!token?.sub) {
-        return Unauthorized();
-    }
+    const manager = await getKeyManager(req);
+    if (!manager) return Unauthorized();
 
     const { id } = await params;
 
     try {
         // Verify ownership
         const existing = await prisma.apiKeys.findFirst({
-            where: { id, userId: token.sub },
+            where: { id, userId: manager.userId },
         });
 
         if (!existing) {
@@ -129,8 +109,57 @@ export async function PATCH(
             });
         }
 
+        if (!existing.isActive) {
+            return BadRequest({
+                success: false,
+                message: "Revoked keys cannot be edited",
+            });
+        }
+
         const body = await req.json();
         const updateData: Record<string, unknown> = {};
+
+        if (body.scopes !== undefined) {
+            if (
+                !Array.isArray(body.scopes) ||
+                body.scopes.length === 0 ||
+                !body.scopes.every((scope: unknown) => typeof scope === "string")
+            ) {
+                return BadRequest({
+                    success: false,
+                    message: "At least one scope is required",
+                });
+            }
+            const scopeCheck = validateScopesForRole(body.scopes, manager.role);
+            if (!scopeCheck.ok) {
+                return BadRequest({ success: false, message: scopeCheck.error });
+            }
+            updateData.scopes = body.scopes;
+        }
+
+        if (body.expiresAt !== undefined) {
+            if (body.expiresAt === null) {
+                updateData.expiresAt = null;
+            } else {
+                const expiresAt =
+                    typeof body.expiresAt === "string"
+                        ? new Date(body.expiresAt)
+                        : null;
+                if (!expiresAt || Number.isNaN(expiresAt.getTime())) {
+                    return BadRequest({
+                        success: false,
+                        message: "expiresAt must be an ISO date or null",
+                    });
+                }
+                if (expiresAt <= new Date()) {
+                    return BadRequest({
+                        success: false,
+                        message: "expiresAt must be in the future",
+                    });
+                }
+                updateData.expiresAt = expiresAt;
+            }
+        }
 
         if (typeof body.name === "string" && body.name.trim().length > 0) {
             if (body.name.length > 64) {
@@ -165,26 +194,14 @@ export async function PATCH(
             return BadRequest({
                 success: false,
                 message:
-                    "No valid fields to update. Allowed: name, description",
+                    "No valid fields to update. Allowed: name, description, scopes, expiresAt",
             });
         }
 
         const updated = await prisma.apiKeys.update({
             where: { id },
             data: updateData,
-            select: {
-                id: true,
-                name: true,
-                description: true,
-                keyPrefix: true,
-                scopes: true,
-                createdAt: true,
-                lastUsedAt: true,
-                expiresAt: true,
-                usageCount: true,
-                isActive: true,
-                revokedAt: true,
-            },
+            select: API_KEY_SELECT,
         });
 
         return NextResponse.json({

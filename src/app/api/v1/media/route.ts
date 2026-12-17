@@ -1,15 +1,13 @@
 import {
     InternalServerError,
-    Unauthorized,
     BadRequest,
 } from "@/app/api/responses";
-import { verifyRole } from "@/hooks/useRoleAuth";
+import { withAccess, type AccessContext } from "@/lib/v2auth";
 import { assetService } from "@/services/AssetService";
-import { resolveEditorUploadConfig } from "@/services/editorUploadConfig";
+import { resolveUploadConfig } from "@/services/uploadProfiles";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { FlattenErrors } from "@/lib/ZodError";
-import { getToken } from "next-auth/jwt";
 import { revalidatePath } from "next/cache";
 
 // Validation schemas
@@ -55,11 +53,7 @@ const InitiateUploadSchema = z.object({
 });
 
 // GET /api/v1/media - List media with filtering and pagination
-export async function GET(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
+async function handleGet(req: NextRequest) {
     try {
         const searchParams = req.nextUrl.searchParams;
         const queryParams = {
@@ -114,20 +108,12 @@ export async function GET(req: NextRequest) {
 
 // POST /api/v1/media - Initiate presigned URL upload
 // Returns asset ID and presigned URL for direct upload to S3
-export async function POST(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
+async function handlePost(
+    req: NextRequest,
+    _ctx: unknown,
+    auth: AccessContext,
+) {
     try {
-        const token = await getToken({
-            req,
-            secret: process.env.NEXTAUTH_SECRET,
-        });
-        if (!token?.sub) {
-            return Unauthorized({ message: "User ID not found in token" });
-        }
-
         const body = await req.json();
 
         // Parse and validate request body
@@ -154,7 +140,7 @@ export async function POST(req: NextRequest) {
             | { folder: string; tags: string[] }
             | undefined;
         if (origin === "editor") {
-            const { config } = await resolveEditorUploadConfig();
+            const { config } = await resolveUploadConfig("editor");
             if (!config.enabled) {
                 return BadRequest({
                     message: "Editor image uploads are disabled",
@@ -210,7 +196,7 @@ export async function POST(req: NextRequest) {
             filename: newFilename,
             mimeType,
             fileSize,
-            uploaderId: token.sub,
+            uploaderId: auth.userId,
             title,
             ...rest,
             ...editorUpload,
@@ -241,3 +227,13 @@ export async function POST(req: NextRequest) {
         });
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "media:read" },
+    handleGet,
+);
+
+export const POST = withAccess(
+    { roles: ["admin", "editor"], permission: "media:write" },
+    handlePost,
+);

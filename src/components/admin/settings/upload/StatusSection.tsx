@@ -8,28 +8,27 @@ export default function StatusSection({
 }: {
     controls: UploadFieldControls;
 }) {
-    const { draft, setField } = controls;
+    const { draft, setField, copy } = controls;
 
     return (
         <section>
             <SectionHeading
                 title="Status"
-                description="Controls whether images can be pasted or dropped into the v2 editor. Media Library uploads are unaffected."
+                description={copy.statusDescription}
             />
             <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
                 <div className="space-y-1">
                     <p className="text-sm font-medium">
-                        Accept editor image uploads
+                        {copy.statusTitle}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                        When off, the server rejects editor uploads even if the
-                        editor still accepts a drop.
+                        {copy.statusHint}
                     </p>
                 </div>
                 <Switch
                     checked={draft.enabled}
                     onCheckedChange={(checked) => setField("enabled", checked)}
-                    aria-label="Accept editor image uploads"
+                    aria-label={copy.statusTitle}
                 />
             </div>
             {!draft.enabled && (

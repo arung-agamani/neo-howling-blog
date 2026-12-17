@@ -7,6 +7,15 @@ import { PostViewTracker } from "@/hooks/usePageView";
 import LocalDate from "./LocalDate";
 import type { SitePost } from "./types";
 
+/** The route param arrives percent-encoded; show it readable, keep it raw if malformed. */
+function readableIdentifier(identifier: string): string {
+    try {
+        return decodeURIComponent(identifier);
+    } catch {
+        return identifier;
+    }
+}
+
 export default function PersonalityPostView({
     post,
     identifier,
@@ -37,7 +46,7 @@ export default function PersonalityPostView({
                             aria-current="page"
                             className="text-gray-700 dark:text-gray-200 font-semibold"
                         >
-                            {identifier}
+                            {readableIdentifier(identifier)}
                         </li>
                     </ol>
                 </nav>

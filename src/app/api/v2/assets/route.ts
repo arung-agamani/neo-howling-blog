@@ -1,8 +1,4 @@
-import {
-    InternalServerError,
-    Unauthorized,
-    BadRequest,
-} from "@/app/api/responses";
+import { InternalServerError, BadRequest } from "@/app/api/responses";
 import {
     ListObjectsV2Command,
     DeleteObjectCommand,
@@ -17,7 +13,7 @@ import { z, ZodError } from "zod";
 import { s3Client } from "@/utils/aws-client";
 import { DeleteAssetRequestParams, GeneratePUTSignedURLParams } from "@/types";
 import { FlattenErrors } from "@/lib/ZodError";
-import { authorizeV2, logV2Usage } from "@/lib/v2auth";
+import { withAccess } from "@/lib/v2auth";
 
 const client = new S3Client({
     region: "ap-southeast-1",
@@ -28,17 +24,7 @@ const client = new S3Client({
 });
 
 // GET /api/v2/assets?prefix=...
-export async function GET(req: NextRequest) {
-    const auth = await authorizeV2(req, {
-        roles: ["admin", "editor"],
-        scope: "assets:read",
-    });
-
-    if (!auth.authenticated) {
-        await logV2Usage(req, auth, 401);
-        return Unauthorized({ message: auth.error || "Unauthorized" });
-    }
-
+async function handleGet(req: NextRequest) {
     const searchParams = req.nextUrl.searchParams;
     const prefix = searchParams.get("prefix") || "";
 
@@ -76,11 +62,9 @@ export async function GET(req: NextRequest) {
             );
         }
 
-        await logV2Usage(req, auth, 200);
         return NextResponse.json({ files });
     } catch (error) {
         console.error(error);
-        await logV2Usage(req, auth, 500);
         return InternalServerError();
     }
 }
@@ -97,17 +81,7 @@ const UploadInputParams = z.object({
     size: z.number(),
 });
 
-export async function POST(req: NextRequest) {
-    const auth = await authorizeV2(req, {
-        roles: ["admin", "editor"],
-        scope: "assets:write",
-    });
-
-    if (!auth.authenticated) {
-        await logV2Usage(req, auth, 401);
-        return Unauthorized({ message: auth.error || "Unauthorized" });
-    }
-
+async function handlePost(req: NextRequest) {
     try {
         const body = await req.json();
 
@@ -121,7 +95,6 @@ export async function POST(req: NextRequest) {
             // upload-raw
             const parseRes = GeneratePUTSignedURLParams.safeParse(body);
             if (!parseRes.success) {
-                await logV2Usage(req, auth, 400);
                 return BadRequest({
                     success: false,
                     message: "Bad Request",
@@ -138,7 +111,6 @@ export async function POST(req: NextRequest) {
                 expiresIn: 600,
             });
 
-            await logV2Usage(req, auth, 200);
             return NextResponse.json({
                 message: "Presigned URL generated",
                 signedUrl,
@@ -148,7 +120,6 @@ export async function POST(req: NextRequest) {
             // Standard upload
             const parseRes = UploadInputParams.safeParse(body);
             if (!parseRes.success) {
-                await logV2Usage(req, auth, 400);
                 return BadRequest({
                     message: "Invalid request payload",
                 });
@@ -162,7 +133,6 @@ export async function POST(req: NextRequest) {
                 expiresIn: 600,
             });
 
-            await logV2Usage(req, auth, 200);
             return NextResponse.json({
                 message: "Presigned URL generated",
                 data: signedUrl,
@@ -171,35 +141,22 @@ export async function POST(req: NextRequest) {
     } catch (error) {
         if (error instanceof ZodError) {
             console.log(JSON.stringify(error));
-            await logV2Usage(req, auth, 400);
             return BadRequest({
                 message: "Invalid request payload",
             });
         }
-        await logV2Usage(req, auth, 500);
         return InternalServerError();
     }
 }
 
 // DELETE /api/v2/assets?key=...
-export async function DELETE(req: NextRequest) {
-    const auth = await authorizeV2(req, {
-        roles: ["admin", "editor"],
-        scope: "assets:delete",
-    });
-
-    if (!auth.authenticated) {
-        await logV2Usage(req, auth, 401);
-        return Unauthorized({ message: auth.error || "Unauthorized" });
-    }
-
+async function handleDelete(req: NextRequest) {
     try {
         const searchParams = req.nextUrl.searchParams;
         const parseRes = DeleteAssetRequestParams.safeParse({
             key: searchParams.get("key"),
         });
         if (!parseRes.success) {
-            await logV2Usage(req, auth, 400);
             return BadRequest();
         }
         const command = new DeleteObjectCommand({
@@ -208,7 +165,6 @@ export async function DELETE(req: NextRequest) {
         });
         await s3Client.send(command);
 
-        await logV2Usage(req, auth, 200);
         return NextResponse.json({
             success: true,
             message: `Resource with key "${parseRes.data.key}" has been deleted`,
@@ -220,9 +176,21 @@ export async function DELETE(req: NextRequest) {
         }
         console.log(message);
         console.log(error);
-        await logV2Usage(req, auth, 500);
         return InternalServerError({
             message,
         });
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "assets:read" },
+    handleGet,
+);
+export const POST = withAccess(
+    { roles: ["admin", "editor"], permission: "assets:write" },
+    handlePost,
+);
+export const DELETE = withAccess(
+    { roles: ["admin", "editor"], permission: "assets:delete" },
+    handleDelete,
+);

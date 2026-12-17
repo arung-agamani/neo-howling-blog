@@ -3,15 +3,14 @@ import { ZodError } from "zod";
 import {
     BadRequest,
     InternalServerError,
-    Unauthorized,
 } from "@/app/api/responses";
-import { verifyRole } from "@/hooks/useRoleAuth";
 import { FlattenErrors } from "@/lib/ZodError";
 import {
     resetThemeConfig,
     resolveThemeConfig,
     updateThemeConfig,
 } from "@/services/themeConfig";
+import { withAccess } from "@/lib/v2auth";
 
 export const dynamic = "force-dynamic";
 
@@ -22,11 +21,7 @@ export const dynamic = "force-dynamic";
  * and the shipped defaults. Readable by editors so the admin UI can theme
  * itself; writes are admin-only.
  */
-export async function GET(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
+async function handleGet(req: NextRequest) {
     try {
         return NextResponse.json({
             success: true,
@@ -42,10 +37,7 @@ export async function GET(req: NextRequest) {
 }
 
 /** PUT /api/v1/config/theme — partial per-mode overrides; `null` clears. */
-export async function PUT(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin"]))) {
-        return Unauthorized();
-    }
+async function handlePut(req: NextRequest) {
 
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") {
@@ -75,10 +67,7 @@ export async function PUT(req: NextRequest) {
 }
 
 /** DELETE /api/v1/config/theme[?mode=light|dark] — clear overrides. */
-export async function DELETE(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin"]))) {
-        return Unauthorized();
-    }
+async function handleDelete(req: NextRequest) {
 
     const mode = req.nextUrl.searchParams.get("mode");
     if (mode !== null && mode !== "light" && mode !== "dark") {
@@ -104,3 +93,16 @@ export async function DELETE(req: NextRequest) {
         });
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "config:read" },
+    handleGet,
+);
+export const PUT = withAccess(
+    { roles: ["admin"], permission: "config:write" },
+    handlePut,
+);
+export const DELETE = withAccess(
+    { roles: ["admin"], permission: "config:write" },
+    handleDelete,
+);

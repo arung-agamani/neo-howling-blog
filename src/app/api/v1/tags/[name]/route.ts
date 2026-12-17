@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/utils/prisma";
 import { BadRequest } from "@/app/api/responses";
 import { z } from "zod";
+import { withAccess } from "@/lib/v2auth";
 
 // Validation schema for updating a tag
 const UpdateTagSchema = z.object({
@@ -108,7 +109,7 @@ export async function GET(
 }
 
 // PUT /api/v1/tags/[name] (update a tag, including rename)
-export async function PUT(
+async function handlePut(
     req: NextRequest,
     props: { params: Promise<{ name: string }> },
 ) {
@@ -263,7 +264,7 @@ export async function PUT(
 }
 
 // DELETE /api/v1/tags/[name] (delete a tag)
-export async function DELETE(
+async function handleDelete(
     req: NextRequest,
     props: { params: Promise<{ name: string }> },
 ) {
@@ -330,3 +331,12 @@ export async function DELETE(
         );
     }
 }
+
+export const PUT = withAccess(
+    { roles: ["admin", "editor"], permission: "tags:write" },
+    handlePut,
+);
+export const DELETE = withAccess(
+    { roles: ["admin", "editor"], permission: "tags:write" },
+    handleDelete,
+);

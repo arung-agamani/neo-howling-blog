@@ -4,7 +4,6 @@ import { z } from "zod";
 import {
     BadRequest,
     InternalServerError,
-    Unauthorized,
 } from "@/app/api/responses";
 import {
     DeletePost,
@@ -13,7 +12,7 @@ import {
     // UpdatePostSchema,
 } from "@/lib/Post";
 import type { UpdatePostSchema } from "@/lib/Post";
-import { verifyRole } from "@/hooks/useRoleAuth";
+import { hasAccess, withAccess } from "@/lib/v2auth";
 
 const DeleteRequestParams = z.object({
     id: z.string(),
@@ -76,7 +75,10 @@ export async function GET(
     // Drafts and trashed posts are only readable by the people who edit them.
     if (
         (!post.isPublished || post.deleted) &&
-        !(await verifyRole(req, ["admin", "editor"]))
+        !(await hasAccess(req, {
+            roles: ["admin", "editor"],
+            permission: "posts:read",
+        }))
     ) {
         return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
@@ -84,10 +86,7 @@ export async function GET(
     return NextResponse.json(post);
 }
 
-export async function PATCH(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
+async function handlePatch(req: NextRequest) {
     const body = await req.json();
     const validate = _UpdatePostSchema.safeParse(body);
     if (!validate.success) return BadRequest({ errors: validate.error.issues });
@@ -126,14 +125,11 @@ export async function PATCH(req: NextRequest) {
     }
 }
 
-export async function DELETE(
+async function handleDelete(
     req: NextRequest,
     props: { params: Promise<{ id: string; hard?: string }> }
 ) {
     const params = await props.params;
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
     const searchParams = req.nextUrl.searchParams;
     const id = params.id;
     const hard = searchParams.get("hard");
@@ -163,3 +159,12 @@ export async function DELETE(
 
     return NextResponse.json({ message: "Post marked as deleted" });
 }
+
+export const PATCH = withAccess(
+    { roles: ["admin", "editor"], permission: "posts:write" },
+    handlePatch,
+);
+export const DELETE = withAccess(
+    { roles: ["admin", "editor"], permission: "posts:delete" },
+    handleDelete,
+);

@@ -3,10 +3,14 @@ import {
     Unauthorized,
     BadRequest,
 } from "@/app/api/responses";
-import { verifyRole } from "@/hooks/useRoleAuth";
-import { generateApiKey, hashApiKey, getKeyPrefix, API_KEY_SCOPES } from "@/lib/ApiKey";
+import { generateApiKey, hashApiKey, getKeyPrefix } from "@/lib/ApiKey";
+import { validateScopesForRole } from "@/lib/apiKeys/permissions";
+import {
+    API_KEY_SELECT,
+    API_KEY_SELECT_WITH_OWNER,
+    getKeyManager,
+} from "@/lib/apiKeys/management";
 import prisma from "@/utils/prisma";
-import { getToken } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -29,33 +33,18 @@ const CreateApiKeySchema = z.object({
         .nullable(),
 });
 
-// GET /api/v1/api-keys - List all API keys for the current user
+// GET /api/v1/api-keys[?all=true] - List the current user's API keys.
+// Admins may pass all=true to list every user's keys (with the owner).
 export async function GET(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
+    const manager = await getKeyManager(req);
+    if (!manager) return Unauthorized();
 
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-    if (!token?.sub) {
-        return Unauthorized();
-    }
+    const all = manager.isAdmin && req.nextUrl.searchParams.get("all") === "true";
 
     try {
         const apiKeys = await prisma.apiKeys.findMany({
-            where: { userId: token.sub },
-            select: {
-                id: true,
-                name: true,
-                description: true,
-                keyPrefix: true,
-                scopes: true,
-                createdAt: true,
-                lastUsedAt: true,
-                expiresAt: true,
-                usageCount: true,
-                isActive: true,
-                revokedAt: true,
-            },
+            where: all ? {} : { userId: manager.userId },
+            select: all ? API_KEY_SELECT_WITH_OWNER : API_KEY_SELECT,
             orderBy: { createdAt: "desc" },
         });
 
@@ -72,14 +61,8 @@ export async function GET(req: NextRequest) {
 
 // POST /api/v1/api-keys - Create a new API key
 export async function POST(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-    if (!token?.sub) {
-        return Unauthorized();
-    }
+    const manager = await getKeyManager(req);
+    if (!manager) return Unauthorized();
 
     try {
         const body = await req.json();
@@ -99,16 +82,10 @@ export async function POST(req: NextRequest) {
 
         const { name, description, scopes, expiresAt } = parseRes.data;
 
-        // Validate scopes against known scopes
-        const validScopeKeys = Object.keys(API_KEY_SCOPES);
-        const invalidScopes = scopes.filter(
-            (s) => !validScopeKeys.includes(s) && s !== "*"
-        );
-        if (invalidScopes.length > 0) {
-            return BadRequest({
-                success: false,
-                message: `Invalid scopes: ${invalidScopes.join(", ")}`,
-            });
+        // Scopes must be known and not exceed the creator's own role
+        const scopeCheck = validateScopesForRole(scopes, manager.role);
+        if (!scopeCheck.ok) {
+            return BadRequest({ success: false, message: scopeCheck.error });
         }
 
         // Generate the raw key
@@ -125,18 +102,9 @@ export async function POST(req: NextRequest) {
                 keyPrefix,
                 scopes,
                 expiresAt: expiresAt ? new Date(expiresAt) : null,
-                userId: token.sub,
+                userId: manager.userId,
             },
-            select: {
-                id: true,
-                name: true,
-                description: true,
-                keyPrefix: true,
-                scopes: true,
-                createdAt: true,
-                expiresAt: true,
-                isActive: true,
-            },
+            select: API_KEY_SELECT,
         });
 
         // Return the raw key ONLY on creation - it cannot be retrieved again
@@ -160,14 +128,8 @@ export async function POST(req: NextRequest) {
 
 // DELETE /api/v1/api-keys?id=... - Revoke (soft delete) an API key
 export async function DELETE(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-    if (!token?.sub) {
-        return Unauthorized();
-    }
+    const manager = await getKeyManager(req);
+    if (!manager) return Unauthorized();
 
     const id = req.nextUrl.searchParams.get("id");
     if (!id) {
@@ -175,9 +137,9 @@ export async function DELETE(req: NextRequest) {
     }
 
     try {
-        // Verify ownership
+        // Owners revoke their own keys; admins may revoke anyone's
         const apiKey = await prisma.apiKeys.findFirst({
-            where: { id, userId: token.sub },
+            where: manager.isAdmin ? { id } : { id, userId: manager.userId },
         });
 
         if (!apiKey) {

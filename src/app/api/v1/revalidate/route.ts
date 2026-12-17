@@ -1,7 +1,7 @@
-import { verifyRole } from "@/hooks/useRoleAuth";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
-import { Unauthorized, BadRequest } from "../../responses";
+import { BadRequest } from "../../responses";
+import { withAccess } from "@/lib/v2auth";
 
 /**
  * POST /api/v1/revalidate
@@ -11,11 +11,7 @@ import { Unauthorized, BadRequest } from "../../responses";
  *
  * Requires admin or editor role.
  */
-export async function POST(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
+async function handlePost(req: NextRequest) {
     const body = await req.json().catch(() => null);
     const paths: unknown = body?.paths;
 
@@ -35,3 +31,8 @@ export async function POST(req: NextRequest) {
         paths,
     });
 }
+
+export const POST = withAccess(
+    { roles: ["admin", "editor"], permission: "site:revalidate" },
+    handlePost,
+);

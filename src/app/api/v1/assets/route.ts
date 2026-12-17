@@ -1,9 +1,7 @@
 import {
     InternalServerError,
-    Unauthorized,
     BadRequest,
 } from "@/app/api/responses";
-import { verifyRole } from "@/hooks/useRoleAuth";
 import {
     ListObjectsV2Command,
     DeleteObjectCommand,
@@ -18,6 +16,7 @@ import { z, ZodError } from "zod";
 import { s3Client } from "@/utils/aws-client";
 import { DeleteAssetRequestParams, GeneratePUTSignedURLParams } from "@/types";
 import { FlattenErrors } from "@/lib/ZodError";
+import { withAccess } from "@/lib/v2auth";
 
 const client = new S3Client({
     region: "ap-southeast-1",
@@ -28,10 +27,7 @@ const client = new S3Client({
 });
 
 // GET /api/v1/assets?prefix=...
-export async function GET(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
+async function handleGet(req: NextRequest) {
     const searchParams = req.nextUrl.searchParams;
     const prefix = searchParams.get("prefix") || "";
     try {
@@ -85,10 +81,7 @@ const UploadInputParams = z.object({
     size: z.number(),
 });
 
-export async function POST(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
+async function handlePost(req: NextRequest) {
     try {
         const body = await req.json();
         // Support both upload and upload-raw
@@ -154,10 +147,7 @@ export async function POST(req: NextRequest) {
 }
 
 // DELETE /api/v1/assets?key=...
-export async function DELETE(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
+async function handleDelete(req: NextRequest) {
     try {
         const searchParams = req.nextUrl.searchParams;
         const parseRes = DeleteAssetRequestParams.safeParse({
@@ -187,3 +177,16 @@ export async function DELETE(req: NextRequest) {
         });
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "assets:read" },
+    handleGet,
+);
+export const POST = withAccess(
+    { roles: ["admin", "editor"], permission: "assets:write" },
+    handlePost,
+);
+export const DELETE = withAccess(
+    { roles: ["admin", "editor"], permission: "assets:delete" },
+    handleDelete,
+);

@@ -1,36 +1,49 @@
-import { authOptions } from "@/app/api/auth/[...nextauth]/options";
 import { TUserRoles } from "@/types";
-import { getServerSession } from "next-auth";
 import { getToken } from "next-auth/jwt";
-import { NextRequest } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import {
     validateApiKey,
-    apiKeyHasScope,
+    recordApiKeyUse,
     logApiKeyUsage,
-    ApiKeyValidationResult,
 } from "@/lib/ApiKey";
+import { Forbidden, Unauthorized } from "@/app/api/responses";
+import { hasPermission, roleAllowsPermission } from "@/lib/apiKeys/permissions";
 
-export interface V2AuthResult {
-    authenticated: boolean;
-    method: "session" | "api-key" | "none";
-    userId?: string;
-    role?: TUserRoles;
+/** Who is making the request, after authentication and authorization. */
+export interface AccessContext {
+    method: "session" | "api-key";
+    userId: string;
+    role: TUserRoles;
     apiKeyId?: string;
-    error?: string;
+    scopes?: string[];
 }
+
+export interface AccessOptions {
+    /** Roles allowed for sessions, and the owner roles allowed for keys. */
+    roles: TUserRoles[];
+    /** Permission an API key must hold, e.g. `posts:write`. */
+    permission: string;
+}
+
+export type AccessResult =
+    | { ok: true; auth: AccessContext }
+    | {
+          ok: false;
+          response: NextResponse;
+          /** Set when a real key was identified, so the denial can be logged. */
+          apiKeyId?: string;
+      };
 
 /**
  * Extract the API key from the request.
  * Supports both "Authorization: Bearer nhb_..." and "X-API-Key: nhb_..." headers.
  */
-function extractApiKey(req: NextRequest): string | null {
-    // Check Authorization header first (Bearer token)
+export function extractApiKey(req: NextRequest): string | null {
     const authHeader = req.headers.get("authorization");
     if (authHeader?.startsWith("Bearer nhb_")) {
         return authHeader.slice("Bearer ".length);
     }
 
-    // Check X-API-Key header
     const apiKeyHeader = req.headers.get("x-api-key");
     if (apiKeyHeader?.startsWith("nhb_")) {
         return apiKeyHeader;
@@ -39,128 +52,187 @@ function extractApiKey(req: NextRequest): string | null {
     return null;
 }
 
+type Resolved =
+    | { kind: "none" }
+    | { kind: "session"; userId: string; role: TUserRoles }
+    | {
+          kind: "api-key";
+          userId: string;
+          role: TUserRoles;
+          apiKeyId: string;
+          scopes: string[];
+      }
+    | { kind: "bad-key"; error: string };
+
 /**
- * Unified authentication for v2 APIs.
- * Tries NextAuth session first, then falls back to API key authentication.
+ * A request that carries an API key is judged on the key alone; it never
+ * falls back to a session cookie sent alongside it.
  */
-export async function authenticateV2(
-    req: NextRequest
-): Promise<V2AuthResult> {
-    // 1. Try NextAuth session/JWT authentication first
+async function resolveIdentity(req: NextRequest): Promise<Resolved> {
+    const key = extractApiKey(req);
+    if (key) {
+        const result = await validateApiKey(key);
+        if (
+            result.valid &&
+            result.userId &&
+            result.apiKeyId &&
+            result.scopes &&
+            result.role
+        ) {
+            return {
+                kind: "api-key",
+                userId: result.userId,
+                role: result.role,
+                apiKeyId: result.apiKeyId,
+                scopes: result.scopes,
+            };
+        }
+        return { kind: "bad-key", error: result.error || "Invalid API key" };
+    }
+
     const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-    if (token) {
+    if (token?.sub) {
         return {
-            authenticated: true,
-            method: "session",
+            kind: "session",
             userId: token.sub,
             role: (token.role as TUserRoles) || "user",
         };
     }
+    return { kind: "none" };
+}
 
-    // 2. Try API key authentication
-    const apiKey = extractApiKey(req);
-    if (apiKey) {
-        const result = await validateApiKey(apiKey);
-        if (result.valid && result.userId) {
+/** Pure decision for an already identified caller. */
+function decide(identity: Resolved, options: AccessOptions): AccessResult {
+    switch (identity.kind) {
+        case "none":
+            return { ok: false, response: Unauthorized() };
+        case "bad-key":
             return {
-                authenticated: true,
-                method: "api-key",
-                userId: result.userId,
-                apiKeyId: result.apiKeyId,
+                ok: false,
+                response: Unauthorized({ message: identity.error }),
+            };
+        case "session":
+            if (!options.roles.includes(identity.role)) {
+                return { ok: false, response: Unauthorized() };
+            }
+            return {
+                ok: true,
+                auth: {
+                    method: "session",
+                    userId: identity.userId,
+                    role: identity.role,
+                },
+            };
+        case "api-key": {
+            const denied = (message: string) => ({
+                ok: false as const,
+                apiKeyId: identity.apiKeyId,
+                response: Forbidden({
+                    message,
+                    required: options.permission,
+                }),
+            });
+            if (!options.roles.includes(identity.role)) {
+                return denied("The key owner's role no longer allows this");
+            }
+            if (!roleAllowsPermission(identity.role, options.permission)) {
+                return denied("The key owner's role no longer allows this");
+            }
+            if (!hasPermission(identity.scopes, options.permission)) {
+                return denied(
+                    `API key lacks required permission: ${options.permission}`,
+                );
+            }
+            return {
+                ok: true,
+                auth: {
+                    method: "api-key",
+                    userId: identity.userId,
+                    role: identity.role,
+                    apiKeyId: identity.apiKeyId,
+                    scopes: identity.scopes,
+                },
             };
         }
-
-        return {
-            authenticated: false,
-            method: "api-key",
-            error: result.error || "Invalid API key",
-        };
     }
-
-    // 3. Not authenticated
-    return {
-        authenticated: false,
-        method: "none",
-        error: "No authentication provided",
-    };
 }
 
 /**
- * Verify that the request has the required role (session auth)
- * or the required scope (API key auth).
- *
- * For session-based auth, checks the user's role against the allowed roles.
- * For API key auth, checks the key's scopes against the required scope.
+ * Authenticate and authorize a request: a session with an allowed role, or an
+ * API key that holds `permission` while its owner's current role still
+ * allows it. Counts key use after the response.
  */
-export async function authorizeV2(
+export async function requireAccess(
     req: NextRequest,
-    options: {
-        roles: TUserRoles[];
-        scope: string;
+    options: AccessOptions,
+): Promise<AccessResult> {
+    const identity = await resolveIdentity(req);
+    const result = decide(identity, options);
+    if (result.ok && result.auth.apiKeyId) {
+        const apiKeyId = result.auth.apiKeyId;
+        after(() => recordApiKeyUse(apiKeyId));
     }
-): Promise<V2AuthResult> {
-    const auth = await authenticateV2(req);
-
-    if (!auth.authenticated) {
-        return auth;
-    }
-
-    // Session-based auth: check role
-    if (auth.method === "session") {
-        if (!options.roles.includes(auth.role || "no-auth")) {
-            return {
-                ...auth,
-                authenticated: false,
-                error: "Insufficient role permissions",
-            };
-        }
-        return auth;
-    }
-
-    // API key auth: check scope
-    if (auth.method === "api-key" && auth.apiKeyId) {
-        const hasScope = await apiKeyHasScope(auth.apiKeyId, options.scope);
-        if (!hasScope) {
-            return {
-                ...auth,
-                authenticated: false,
-                error: `API key lacks required scope: ${options.scope}`,
-            };
-        }
-        return auth;
-    }
-
-    return {
-        authenticated: false,
-        method: "none",
-        error: "Authorization check failed",
-    };
+    return result;
 }
 
 /**
- * Log API usage after a request is processed.
- * Only logs for API key authenticated requests.
+ * Boolean access check with no usage counting, for routes that only vary
+ * their response (e.g. showing drafts) rather than gating the request.
  */
-export async function logV2Usage(
+export async function hasAccess(
     req: NextRequest,
-    auth: V2AuthResult,
-    statusCode: number
-): Promise<void> {
-    if (auth.method !== "api-key" || !auth.apiKeyId) {
-        return;
-    }
+    options: AccessOptions,
+): Promise<boolean> {
+    return decide(await resolveIdentity(req), options).ok;
+}
 
+function logUsage(
+    req: NextRequest,
+    apiKeyId: string | undefined,
+    statusCode: number,
+) {
+    if (!apiKeyId) return;
     const ipAddress =
         req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
         req.headers.get("x-real-ip") ||
         null;
-
-    await logApiKeyUsage({
-        apiKeyId: auth.apiKeyId,
+    const params = {
+        apiKeyId,
         endpoint: req.nextUrl.pathname,
         method: req.method,
         statusCode,
         ipAddress,
         userAgent: req.headers.get("user-agent"),
-    });
+    };
+    after(() => logApiKeyUsage(params));
+}
+
+/**
+ * Wrap a route handler with `requireAccess`. The handler receives the
+ * resolved `AccessContext`; API key requests are logged with the real
+ * response status once the response has been sent.
+ */
+export function withAccess<Ctx = unknown>(
+    options: AccessOptions,
+    handler: (
+        req: NextRequest,
+        ctx: Ctx,
+        auth: AccessContext,
+    ) => Promise<Response> | Response,
+) {
+    return async (req: NextRequest, ctx: Ctx): Promise<Response> => {
+        const access = await requireAccess(req, options);
+        if (!access.ok) {
+            logUsage(req, access.apiKeyId, access.response.status);
+            return access.response;
+        }
+        try {
+            const response = await handler(req, ctx, access.auth);
+            logUsage(req, access.auth.apiKeyId, response.status);
+            return response;
+        } catch (error) {
+            logUsage(req, access.auth.apiKeyId, 500);
+            throw error;
+        }
+    };
 }

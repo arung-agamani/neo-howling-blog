@@ -6,23 +6,30 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import {
-    useEditorUploadConfig,
-    useResetEditorUploadConfig,
-    useUpdateEditorUploadConfig,
-} from "@/hooks/api/useEditorUploadConfig";
+    useResetUploadConfig,
+    useUpdateUploadConfig,
+    useUploadConfig,
+    type UploadProfileId,
+} from "@/hooks/api/useUploadConfig";
 import AcceptedFilesSection from "./upload/AcceptedFilesSection";
 import DestinationSection from "./upload/DestinationSection";
 import ProcessingSection from "./upload/ProcessingSection";
 import ResetAllDialog from "./upload/ResetAllDialog";
 import StatusSection from "./upload/StatusSection";
 import UploadActionBar from "./upload/UploadActionBar";
+import { PROFILE_COPY } from "./upload/uploadSettingsModel";
 import { useUploadDraft } from "./upload/useUploadDraft";
 
-export default function UploadSettings() {
+export default function UploadSettings({
+    profile = "editor",
+}: {
+    profile?: UploadProfileId;
+}) {
+    const copy = PROFILE_COPY[profile];
     const { toast } = useToast();
-    const { data, isLoading, isError } = useEditorUploadConfig();
-    const updateMutation = useUpdateEditorUploadConfig();
-    const resetMutation = useResetEditorUploadConfig();
+    const { data, isLoading, isError } = useUploadConfig(profile);
+    const updateMutation = useUpdateUploadConfig(profile);
+    const resetMutation = useResetUploadConfig(profile);
     const [confirmResetAll, setConfirmResetAll] = useState(false);
     const form = useUploadDraft(data);
 
@@ -51,6 +58,8 @@ export default function UploadSettings() {
         setField: form.setField,
         resetField: form.resetField,
         canResetField: form.canResetField,
+        copy,
+        maxBytesLimit: data.limits.maxBytes,
     };
     const isDirty = Object.keys(form.payload).length > 0;
     const hasErrors = Object.keys(form.errors).length > 0;
@@ -118,7 +127,7 @@ export default function UploadSettings() {
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-muted-foreground">
                     Fields without an override use the deployment defaults
-                    (overridable through <code>EDITOR_UPLOAD_DEFAULTS</code>).
+                    (overridable through <code>{copy.envVar}</code>).
                 </p>
                 <Button
                     variant="outline"

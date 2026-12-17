@@ -1,12 +1,11 @@
 import {
     InternalServerError,
-    Unauthorized,
     BadRequest,
     NotFound,
 } from "@/app/api/responses";
-import { verifyRole } from "@/hooks/useRoleAuth";
+import { withAccess } from "@/lib/v2auth";
 import { assetService } from "@/services/AssetService";
-import { resolveEditorUploadConfig } from "@/services/editorUploadConfig";
+import { resolveUploadConfig } from "@/services/uploadProfiles";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { FlattenErrors } from "@/lib/ZodError";
@@ -54,14 +53,10 @@ const ProcessUploadSchema = z.object({
 
 // POST /api/v1/media/[id]/process - Process an uploaded asset
 // Called after frontend uploads file directly to S3 via presigned URL
-export async function POST(
+async function handlePost(
     req: NextRequest,
     props: { params: Promise<{ id: string }> },
 ) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
     try {
         const params = await props.params;
         const body = await req.json().catch(() => ({}));
@@ -82,7 +77,7 @@ export async function POST(
         // server-side configured chain instead.
         const effectivePostProcessings =
             origin === "editor"
-                ? (await resolveEditorUploadConfig()).config.postProcessings
+                ? (await resolveUploadConfig("editor")).config.postProcessings
                 : postProcessings;
 
         // Process the uploaded asset
@@ -132,3 +127,8 @@ export async function POST(
         });
     }
 }
+
+export const POST = withAccess(
+    { roles: ["admin", "editor"], permission: "media:write" },
+    handlePost,
+);

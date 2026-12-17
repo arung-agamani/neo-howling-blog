@@ -11,6 +11,7 @@ import {
     FileText,
     Home,
     Images,
+    KeyRound,
     PanelLeftClose,
     PanelLeftOpen,
     Settings,
@@ -53,6 +54,11 @@ const sidebarNav: SidebarNavItem[] = [
         label: "Analytics",
         href: "/admin/main/management/analytics",
         icon: BarChart3,
+    },
+    {
+        label: "API Keys",
+        href: "/admin/main/management/api-keys",
+        icon: KeyRound,
     },
     {
         label: "Media",

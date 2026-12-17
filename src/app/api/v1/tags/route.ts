@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/utils/prisma";
 import { z } from "zod";
+import { withAccess } from "@/lib/v2auth";
 
 // Validation schema for creating a tag
 const CreateTagSchema = z.object({
@@ -112,7 +113,7 @@ export async function GET(req: NextRequest) {
 }
 
 // POST /api/v1/tags (create a new tag)
-export async function POST(req: NextRequest) {
+async function handlePost(req: NextRequest) {
     try {
         const body = await req.json();
 
@@ -188,3 +189,8 @@ export async function POST(req: NextRequest) {
         );
     }
 }
+
+export const POST = withAccess(
+    { roles: ["admin", "editor"], permission: "tags:write" },
+    handlePost,
+);

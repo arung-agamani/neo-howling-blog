@@ -31,6 +31,7 @@ export default function SettingsPage() {
                     <TabsList className="w-max">
                         <TabsTrigger value="config">Configuration</TabsTrigger>
                         <TabsTrigger value="uploads">Editor Uploads</TabsTrigger>
+                        <TabsTrigger value="sharex">ShareX Uploads</TabsTrigger>
                         <TabsTrigger value="appearance">Appearance</TabsTrigger>
                         <TabsTrigger value="gallery">Gallery</TabsTrigger>
                         <TabsTrigger value="general" disabled>
@@ -71,6 +72,22 @@ export default function SettingsPage() {
                         </CardHeader>
                         <CardContent>
                             <UploadSettings />
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                <TabsContent value="sharex" forceMount className={TAB_CONTENT_CLASS}>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>ShareX Uploads</CardTitle>
+                            <CardDescription>
+                                Storage folder, limits, and image processing
+                                for files uploaded through the ShareX custom
+                                uploader. Create a ShareX key under API Keys.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <UploadSettings profile="sharex" />
                         </CardContent>
                     </Card>
                 </TabsContent>

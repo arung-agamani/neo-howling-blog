@@ -3,12 +3,10 @@ import { Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MAX_MEDIA_UPLOAD_BYTES } from "@/constants";
 import { Field, SectionHeading } from "./FormPrimitives";
 import {
     BYTES_PER_MIB,
     COMMON_IMAGE_TYPES,
-    SIZE_PRESETS_MIB,
     type UploadFieldControls,
 } from "./uploadSettingsModel";
 
@@ -17,8 +15,16 @@ export default function AcceptedFilesSection({
 }: {
     controls: UploadFieldControls;
 }) {
-    const { draft, defaults, errors, setField, resetField, canResetField } =
-        controls;
+    const {
+        draft,
+        defaults,
+        errors,
+        setField,
+        resetField,
+        canResetField,
+        copy,
+        maxBytesLimit,
+    } = controls;
     const [mimeInput, setMimeInput] = useState("");
 
     const addMimeType = (mime: string) => {
@@ -55,7 +61,7 @@ export default function AcceptedFilesSection({
                     )} MiB)`}
                     onReset={() => resetField("maxBytes")}
                     error={errors.maxBytes}
-                    hint="Larger files must be uploaded through the Media Library."
+                    hint={copy.sizeHint}
                 >
                     <div className="flex flex-wrap items-center gap-2">
                         <div className="relative w-40">
@@ -63,7 +69,7 @@ export default function AcceptedFilesSection({
                                 id="upload-max-size"
                                 type="number"
                                 min={1}
-                                max={MAX_MEDIA_UPLOAD_BYTES / BYTES_PER_MIB}
+                                max={maxBytesLimit / BYTES_PER_MIB}
                                 value={Number.isFinite(sizeMib) ? sizeMib : ""}
                                 onChange={(event) =>
                                     setField(
@@ -81,7 +87,7 @@ export default function AcceptedFilesSection({
                             </span>
                         </div>
                         <div className="flex gap-1">
-                            {SIZE_PRESETS_MIB.map((preset) => (
+                            {copy.sizePresetsMib.map((preset) => (
                                 <Button
                                     key={preset}
                                     type="button"

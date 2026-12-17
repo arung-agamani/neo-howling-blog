@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LogOut, User, Crown, Edit, Eye, Users } from "lucide-react";
@@ -10,6 +11,7 @@ import {
     getRoleBadgeVariant,
 } from "@/components/admin/users/utils";
 import { cn } from "@/utils/index";
+import { ProfileAvatar } from "@/components/admin/profile/ProfileAvatar";
 
 interface UserProfileProps {
     onLogout?: () => void;
@@ -109,10 +111,17 @@ export default function UserProfile({
 
     return (
         <div className="p-4 border-t bg-gray-50/50">
-            <div className="flex items-center gap-3 mb-3">
-                <div className="w-8 h-8 shrink-0 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white font-semibold text-sm">
-                    {getDisplayName(user).charAt(0).toUpperCase()}
-                </div>
+            <Link
+                href="/admin/main/profile"
+                title="Your profile"
+                aria-label="Your profile"
+                className="mb-3 flex items-center gap-3 rounded-md transition-colors hover:bg-accent"
+            >
+                <ProfileAvatar
+                    src={user.avatarUrl}
+                    name={getDisplayName(user)}
+                    className="h-8 w-8 text-sm"
+                />
                 <div
                     className={cn(
                         "flex-1 min-w-0 overflow-hidden transition-[max-width,opacity] duration-200 ease-out",
@@ -134,7 +143,7 @@ export default function UserProfile({
                         </Badge>
                     </div>
                 </div>
-            </div>
+            </Link>
 
             <Button
                 variant="ghost"

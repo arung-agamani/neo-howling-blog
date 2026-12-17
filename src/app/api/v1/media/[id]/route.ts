@@ -1,10 +1,9 @@
 import {
     InternalServerError,
-    Unauthorized,
     BadRequest,
     NotFound,
 } from "@/app/api/responses";
-import { verifyRole } from "@/hooks/useRoleAuth";
+import { withAccess } from "@/lib/v2auth";
 import { assetService } from "@/services/AssetService";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
@@ -24,14 +23,10 @@ const UpdateMediaSchema = z.object({
 });
 
 // GET /api/v1/media/[id] - Get media by ID
-export async function GET(
+async function handleGet(
     req: NextRequest,
     props: { params: Promise<{ id: string }> },
 ) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
     try {
         const params = await props.params;
         const asset = await assetService.getAssetById(params.id);
@@ -56,14 +51,10 @@ export async function GET(
 }
 
 // PATCH /api/v1/media/[id] - Update media metadata
-export async function PATCH(
+async function handlePatch(
     req: NextRequest,
     props: { params: Promise<{ id: string }> },
 ) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
     try {
         const params = await props.params;
         const body = await req.json();
@@ -110,14 +101,10 @@ export async function PATCH(
 }
 
 // DELETE /api/v1/media/[id] - Delete media (soft or permanent)
-export async function DELETE(
+async function handleDelete(
     req: NextRequest,
     props: { params: Promise<{ id: string }> },
 ) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
     try {
         const params = await props.params;
         const searchParams = req.nextUrl.searchParams;
@@ -148,3 +135,18 @@ export async function DELETE(
         });
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "media:read" },
+    handleGet,
+);
+
+export const PATCH = withAccess(
+    { roles: ["admin", "editor"], permission: "media:write" },
+    handlePatch,
+);
+
+export const DELETE = withAccess(
+    { roles: ["admin", "editor"], permission: "media:delete" },
+    handleDelete,
+);

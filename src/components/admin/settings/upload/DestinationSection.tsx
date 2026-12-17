@@ -41,7 +41,8 @@ export default function DestinationSection({
     controls: UploadFieldControls;
     uploadBasePath: string;
 }) {
-    const { draft, defaults, setField, resetField, canResetField } = controls;
+    const { draft, defaults, setField, resetField, canResetField, copy } =
+        controls;
     const [tagInput, setTagInput] = useState("");
 
     const addTag = () => {
@@ -55,7 +56,7 @@ export default function DestinationSection({
         <section>
             <SectionHeading
                 title="Destination"
-                description="Where editor uploads are stored and how they are tagged in the Media Library."
+                description={copy.destinationDescription}
             />
             <div className="space-y-5">
                 <Field
@@ -76,7 +77,7 @@ export default function DestinationSection({
                             onChange={(event) =>
                                 setField("folder", event.target.value)
                             }
-                            placeholder="images/post-inline"
+                            placeholder={copy.folderPlaceholder}
                             className="rounded-none border-0 shadow-none focus-visible:ring-0"
                         />
                     </div>
@@ -91,7 +92,7 @@ export default function DestinationSection({
                     showReset={canResetField("tags")}
                     resetHint={`Reset to default (${defaults.tags.join(", ") || "none"})`}
                     onReset={() => resetField("tags")}
-                    hint="Applied to every editor upload and usable as a filter in the Media Library."
+                    hint={copy.tagsHint}
                 >
                     <div className="flex flex-wrap gap-2">
                         {draft.tags.length === 0 && (

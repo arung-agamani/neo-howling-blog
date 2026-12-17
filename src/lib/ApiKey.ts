@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import prisma from "@/utils/prisma";
+import type { TUserRoles } from "@/types";
 
 const API_KEY_PREFIX = "nhb_";
 const API_KEY_BYTE_LENGTH = 32; // 256 bits of randomness
@@ -41,12 +42,16 @@ export interface ApiKeyValidationResult {
     valid: boolean;
     userId?: string;
     apiKeyId?: string;
+    /** Granted scopes, read in the same query as the key itself. */
+    scopes?: string[];
+    /** The owner's current role, so demotions apply immediately. */
+    role?: TUserRoles;
     error?: string;
 }
 
 /**
- * Validate an API key against the database.
- * Returns the associated user ID if valid.
+ * Validate an API key against the database in a single query.
+ * Returns the owner, the key's scopes and the owner's current role.
  */
 export async function validateApiKey(
     key: string,
@@ -59,14 +64,14 @@ export async function validateApiKey(
 
     const apiKey = await prisma.apiKeys.findUnique({
         where: { keyHash },
-        include: {
-            user: {
-                select: {
-                    id: true,
-                    username: true,
-                    role: true,
-                },
-            },
+        select: {
+            id: true,
+            userId: true,
+            scopes: true,
+            isActive: true,
+            revokedAt: true,
+            expiresAt: true,
+            user: { select: { role: true } },
         },
     });
 
@@ -74,7 +79,7 @@ export async function validateApiKey(
         return { valid: false, error: "API key not found" };
     }
 
-    if (!apiKey.isActive) {
+    if (!apiKey.isActive || apiKey.revokedAt) {
         return { valid: false, error: "API key has been revoked" };
     }
 
@@ -82,51 +87,28 @@ export async function validateApiKey(
         return { valid: false, error: "API key has expired" };
     }
 
-    // Update last used timestamp and usage count (fire and forget)
-    prisma.apiKeys
-        .update({
-            where: { id: apiKey.id },
-            data: {
-                lastUsedAt: new Date(),
-                usageCount: { increment: 1 },
-            },
-        })
-        .catch((err: unknown) => {
-            console.error("Failed to update API key usage:", err);
-        });
-
     return {
         valid: true,
         userId: apiKey.userId,
         apiKeyId: apiKey.id,
+        scopes: apiKey.scopes,
+        role: apiKey.user.role as TUserRoles,
     };
 }
 
 /**
- * Check if an API key has a specific scope.
+ * Bump `lastUsedAt` and `usageCount`. Callers schedule this after the
+ * response (`after()`), so it never delays a request.
  */
-export async function apiKeyHasScope(
-    apiKeyId: string,
-    scope: string,
-): Promise<boolean> {
-    const apiKey = await prisma.apiKeys.findUnique({
-        where: { id: apiKeyId },
-        select: { scopes: true },
-    });
-
-    if (!apiKey) return false;
-
-    // Wildcard scope grants everything
-    if (apiKey.scopes.includes("*")) return true;
-
-    // Check exact match
-    if (apiKey.scopes.includes(scope)) return true;
-
-    // Check category wildcard (e.g., "assets:*" matches "assets:read")
-    const [category] = scope.split(":");
-    if (apiKey.scopes.includes(`${category}:*`)) return true;
-
-    return false;
+export async function recordApiKeyUse(apiKeyId: string): Promise<void> {
+    try {
+        await prisma.apiKeys.update({
+            where: { id: apiKeyId },
+            data: { lastUsedAt: new Date(), usageCount: { increment: 1 } },
+        });
+    } catch (err) {
+        console.error("Failed to update API key usage:", err);
+    }
 }
 
 /**
@@ -155,17 +137,3 @@ export async function logApiKeyUsage(params: {
         console.error("Failed to log API key usage:", err);
     }
 }
-
-/**
- * Available scopes for API keys.
- */
-export const API_KEY_SCOPES = {
-    "assets:read": "Read/list assets and files",
-    "assets:write": "Upload new assets",
-    "assets:delete": "Delete assets",
-    "assets:*": "Full access to assets",
-    "analytics:read": "Read analytics reports",
-    "analytics:*": "Full access to analytics",
-} as const;
-
-export type ApiKeyScope = keyof typeof API_KEY_SCOPES;

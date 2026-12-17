@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { signOut } from "next-auth/react";
-import { get } from "@/lib/ky/client";
+import { HTTPError } from "ky";
+import adminApi, { get, patch } from "@/lib/ky/client";
+import type { PasswordChangeValues, ProfileUpdate } from "@/lib/profileForm";
 
 export interface CurrentUser {
     id: string;
@@ -10,6 +12,11 @@ export interface CurrentUser {
     birthday?: string;
     gender?: string;
     phone?: string;
+    email?: string;
+    avatarUrl?: string;
+    bio?: string;
+    dateCreated?: string;
+    lastAccess?: string;
 }
 
 export interface AuthResponse {
@@ -53,6 +60,39 @@ export const useCurrentUser = () => {
         },
     });
 };
+
+// Update the signed-in user's own profile (not the admin-only users API)
+export const useUpdateProfile = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (update: ProfileUpdate): Promise<CurrentUser> => {
+            const response = await patch<AuthResponse>("auth/me", update);
+            return response.user;
+        },
+        onSuccess: (user) => {
+            queryClient.setQueryData(authKeys.me(), user);
+        },
+    });
+};
+
+// The password route answers failures with `{ message }`; surface that text.
+const changePassword = async (values: PasswordChangeValues): Promise<void> => {
+    try {
+        await adminApi.post("auth/password", { json: values });
+    } catch (error) {
+        if (error instanceof HTTPError) {
+            const body = (await error.response.json().catch(() => null)) as {
+                message?: string;
+            } | null;
+            throw new Error(body?.message ?? "Could not change the password");
+        }
+        throw error;
+    }
+};
+
+export const useChangePassword = () =>
+    useMutation({ mutationFn: changePassword });
 
 // React Query mutation hook for logout
 export const useLogout = () => {

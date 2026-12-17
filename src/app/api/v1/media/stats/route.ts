@@ -1,26 +1,23 @@
 import {
     InternalServerError,
-    Unauthorized,
 } from "@/app/api/responses";
-import { verifyRole } from "@/hooks/useRoleAuth";
+import { withAccess, type AccessContext } from "@/lib/v2auth";
 import { assetService } from "@/services/AssetService";
 import { NextRequest, NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 
 // GET /api/v1/media/stats - Get media statistics
-export async function GET(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
+async function handleGet(
+    req: NextRequest,
+    _ctx: unknown,
+    auth: AccessContext,
+) {
     try {
-        const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
         const searchParams = req.nextUrl.searchParams;
         const uploaderId = searchParams.get("uploaderId");
 
         // If no uploaderId specified and user is not admin, show only their stats
         const finalUploaderId =
-            uploaderId || (token?.role !== "admin" ? token?.sub : undefined);
+            uploaderId || (auth.role !== "admin" ? auth.userId : undefined);
 
         const stats = await assetService.getAssetStats(finalUploaderId);
 
@@ -35,3 +32,8 @@ export async function GET(req: NextRequest) {
         });
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "media:read" },
+    handleGet,
+);

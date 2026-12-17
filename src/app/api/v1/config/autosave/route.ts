@@ -1,10 +1,9 @@
-import { verifyRole } from "@/hooks/useRoleAuth";
 import prisma from "@/utils/prisma";
 import { NextRequest, NextResponse } from "next/server";
 import {
     InternalServerError,
-    Unauthorized,
 } from "@/app/api/responses";
+import { withAccess } from "@/lib/v2auth";
 
 /**
  * Configuration key for autosave interval
@@ -28,11 +27,7 @@ const DEFAULT_AUTOSAVE_DESCRIPTION =
  * Fetches the autosave configuration.
  * If the config doesn't exist, it will be auto-created with the default value.
  */
-export async function GET(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
+async function handleGet(req: NextRequest) {
     try {
         // Try to find existing config
         let config = await prisma.config.findUnique({
@@ -69,10 +64,7 @@ export async function GET(req: NextRequest) {
  * Updates the autosave configuration.
  * Validates that the value is a positive integer.
  */
-export async function PUT(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
+async function handlePut(req: NextRequest) {
 
     try {
         const body = await req.json();
@@ -116,3 +108,12 @@ export async function PUT(req: NextRequest) {
         });
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "config:read" },
+    handleGet,
+);
+export const PUT = withAccess(
+    { roles: ["admin", "editor"], permission: "config:write" },
+    handlePut,
+);

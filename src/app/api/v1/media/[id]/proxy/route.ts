@@ -1,21 +1,16 @@
 import {
     InternalServerError,
-    Unauthorized,
     NotFound,
 } from "@/app/api/responses";
-import { verifyRole } from "@/hooks/useRoleAuth";
+import { withAccess } from "@/lib/v2auth";
 import { assetService } from "@/services/AssetService";
 import { NextRequest, NextResponse } from "next/server";
 
 // GET /api/v1/media/[id]/proxy - Proxy image to bypass CORS for cropper
-export async function GET(
+async function handleGet(
     req: NextRequest,
     props: { params: Promise<{ id: string }> }
 ) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
     try {
         const params = await props.params;
 
@@ -61,3 +56,8 @@ export async function GET(
         });
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "media:read" },
+    handleGet,
+);

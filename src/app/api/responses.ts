@@ -27,6 +27,15 @@ export function Unauthorized(body?: any) {
   );
 }
 
+export function Forbidden(body?: any) {
+  return NextResponse.json(
+    { message: "Forbidden", ...body },
+    {
+      status: 403,
+    }
+  );
+}
+
 export function UnprocessableEntity(body?: any) {
   return NextResponse.json(
     {
@@ -41,7 +50,7 @@ export function UnprocessableEntity(body?: any) {
 
 export function InternalServerError(body?: any) {
   return NextResponse.json(
-    { message: "Incorrect credentials", ...body },
+    { message: "Internal server error", ...body },
     {
       status: 500,
     }

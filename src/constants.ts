@@ -30,3 +30,9 @@ export const APP_BAR_HEIGHT = 64;
  * schema; shared so client-side validation and the server agree.
  */
 export const MAX_MEDIA_UPLOAD_BYTES = 500 * 1024 * 1024;
+
+/**
+ * Largest request body the ShareX uploader accepts. Vercel rejects function
+ * request bodies above ~4.5 MB, so the single-request upload stays under it.
+ */
+export const SHAREX_MAX_UPLOAD_BYTES = 4 * 1024 * 1024;

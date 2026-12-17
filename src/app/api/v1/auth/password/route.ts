@@ -2,25 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import prisma from "@/utils/prisma";
 import bcrypt from "bcrypt";
-import { z } from "zod";
-
-const PasswordChangeSchema = z
-    .object({
-        currentPassword: z.string().min(1, "Current password is required"),
-        newPassword: z
-            .string()
-            .min(8, "Password must be at least 8 characters")
-            .max(32, "Password must be at most 32 characters")
-            .regex(
-                /^[A-Za-z0-9@]+$/,
-                "Password should only be alphanumeric and the @ symbol",
-            ),
-        confirmNewPassword: z.string(),
-    })
-    .refine((data) => data.newPassword === data.confirmNewPassword, {
-        message: "Passwords don't match",
-        path: ["confirmNewPassword"],
-    });
+import { passwordChangeSchema } from "@/lib/profileForm";
 
 export async function POST(req: NextRequest) {
     try {
@@ -38,7 +20,7 @@ export async function POST(req: NextRequest) {
 
         // Parse and validate request body
         const body = await req.json();
-        const validation = PasswordChangeSchema.safeParse(body);
+        const validation = passwordChangeSchema.safeParse(body);
 
         if (!validation.success) {
             return NextResponse.json(

@@ -1,4 +1,3 @@
-import { verifyRole } from "@/hooks/useRoleAuth";
 import prisma from "@/utils/prisma";
 import { ConfigType, Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
@@ -7,8 +6,8 @@ import {
     BadRequest,
     InternalServerError,
     NotFound,
-    Unauthorized,
 } from "../../responses";
+import { withAccess } from "@/lib/v2auth";
 
 /**
  * GET /api/v1/config
@@ -18,11 +17,7 @@ import {
  * - Fetch single config by key (?key=someKey)
  * - Fetch single config by id (?id=someId)
  */
-export async function GET(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
+async function handleGet(req: NextRequest) {
     const searchParams = req.nextUrl.searchParams;
     const key = searchParams.get("key");
     const id = searchParams.get("id");
@@ -98,10 +93,7 @@ type UpdateConfigSchema = z.infer<typeof UpdateConfigSchema>;
  * If id is provided and exists, updates the config.
  * If id is not provided or doesn't exist, creates a new config.
  */
-export async function POST(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
+async function handlePost(req: NextRequest) {
 
     const body = await req.json();
     const validate = UpdateConfigSchema.safeParse(body);
@@ -164,10 +156,7 @@ export async function POST(req: NextRequest) {
  * This is the preferred method for setting config values
  * when you know the key but not the id.
  */
-export async function PUT(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
+async function handlePut(req: NextRequest) {
 
     const body = await req.json();
     const validate = UpdateConfigSchema.safeParse(body);
@@ -219,10 +208,7 @@ export async function PUT(req: NextRequest) {
  * Delete a config by id or key.
  * Supports: ?id=someId or ?key=someKey
  */
-export async function DELETE(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
+async function handleDelete(req: NextRequest) {
 
     const searchParam = req.nextUrl.searchParams;
     const id = searchParam.get("id");
@@ -270,3 +256,20 @@ export async function DELETE(req: NextRequest) {
         return InternalServerError({ message: "Unknown error", error });
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "config:read" },
+    handleGet,
+);
+export const POST = withAccess(
+    { roles: ["admin", "editor"], permission: "config:write" },
+    handlePost,
+);
+export const PUT = withAccess(
+    { roles: ["admin", "editor"], permission: "config:write" },
+    handlePut,
+);
+export const DELETE = withAccess(
+    { roles: ["admin", "editor"], permission: "config:write" },
+    handleDelete,
+);

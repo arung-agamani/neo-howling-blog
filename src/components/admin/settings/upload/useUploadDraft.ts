@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
-    EditorUploadConfig,
-    UpdateEditorUploadConfigInput,
-} from "@/hooks/api/useEditorUploadConfig";
+    UploadConfig,
+    UpdateUploadConfigInput,
+} from "@/hooks/api/useUploadConfig";
 import {
     FIELD_NAMES,
     validateDraft,
@@ -16,14 +16,14 @@ import {
  * fall back to their default, validation errors and the diff to send on save.
  */
 export function useUploadDraft(data: UploadConfigData | undefined) {
-    const [draft, setDraft] = useState<EditorUploadConfig | null>(null);
+    const [draft, setDraft] = useState<UploadConfig | null>(null);
     // Fields the user asked to fall back to the default; sent as `null` on save.
     const [pendingResets, setPendingResets] = useState<
         Partial<Record<FieldName, true>>
     >({});
     // Bumped on discard so sections remount and drop half-typed inputs.
     const [revision, setRevision] = useState(0);
-    const syncedConfigRef = useRef<EditorUploadConfig | null>(null);
+    const syncedConfigRef = useRef<UploadConfig | null>(null);
 
     // Re-sync only when the resolved config actually changes, so a re-render
     // or a no-op refetch never clobbers a draft in progress.
@@ -41,16 +41,16 @@ export function useUploadDraft(data: UploadConfigData | undefined) {
     }, [data]);
 
     const errors = useMemo(
-        () => (draft ? validateDraft(draft) : {}),
-        [draft],
+        () => (draft ? validateDraft(draft, data?.limits.maxBytes ?? Infinity) : {}),
+        [draft, data],
     );
 
-    const payload = useMemo<UpdateEditorUploadConfigInput>(() => {
+    const payload = useMemo<UpdateUploadConfigInput>(() => {
         if (!draft || !data) return {};
-        const changes: UpdateEditorUploadConfigInput = {};
+        const changes: UpdateUploadConfigInput = {};
         const setChange = <K extends FieldName>(
             field: K,
-            value: EditorUploadConfig[K] | null,
+            value: UploadConfig[K] | null,
         ) => {
             changes[field] = value;
         };
@@ -66,7 +66,7 @@ export function useUploadDraft(data: UploadConfigData | undefined) {
 
     const setField = <K extends FieldName>(
         field: K,
-        value: EditorUploadConfig[K],
+        value: UploadConfig[K],
     ) => {
         setDraft((current) =>
             current ? { ...current, [field]: value } : current,
@@ -99,7 +99,7 @@ export function useUploadDraft(data: UploadConfigData | undefined) {
     };
 
     /** Adopt the server's response after a save without waiting for a refetch. */
-    const adopt = (config: EditorUploadConfig) => {
+    const adopt = (config: UploadConfig) => {
         setDraft(config);
         setPendingResets({});
     };

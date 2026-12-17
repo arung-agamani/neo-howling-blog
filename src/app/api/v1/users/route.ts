@@ -10,6 +10,7 @@ import {
     NotFound,
     Unauthorized,
 } from "@/app/api/responses";
+import { withAccess } from "@/lib/v2auth";
 
 const userSelect = {
     id: true,
@@ -54,11 +55,7 @@ const CreateUserRequest = z
         path: ["confirmPassword"],
     });
 
-export async function GET(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
+async function handleGet(req: NextRequest) {
     const searchParams = req.nextUrl.searchParams;
     const username = searchParams.get("username");
 
@@ -137,3 +134,8 @@ export async function POST(req: NextRequest) {
         return InternalServerError({ message: "Failed to create user" });
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "users:read" },
+    handleGet,
+);

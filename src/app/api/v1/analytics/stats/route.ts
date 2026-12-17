@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyRole } from "@/hooks/useRoleAuth";
-import { Unauthorized } from "@/app/api/responses";
 import prisma from "@/utils/prisma";
+import { withAccess } from "@/lib/v2auth";
 
 export const dynamic = "force-dynamic";
 
@@ -85,11 +84,7 @@ function getDateRange(period: string): DateRange {
  * - browserBreakdown: Views by browser
  * - viewsByDay: Daily view counts for charting
  */
-export async function GET(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor"]))) {
-        return Unauthorized();
-    }
-
+async function handleGet(req: NextRequest) {
     try {
         const searchParams = req.nextUrl.searchParams;
         const period = searchParams.get("period") || "30d";
@@ -293,3 +288,8 @@ export async function GET(req: NextRequest) {
         );
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor"], permission: "analytics:read" },
+    handleGet,
+);

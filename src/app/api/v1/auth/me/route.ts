@@ -1,6 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
+import type { Prisma } from "@prisma/client";
 import prisma from "@/utils/prisma";
+import { profileUpdateSchema } from "@/lib/profileForm";
+
+const profileSelect = {
+    id: true,
+    username: true,
+    name: true,
+    email: true,
+    role: true,
+    birthday: true,
+    gender: true,
+    phone: true,
+    avatarUrl: true,
+    bio: true,
+    dateCreated: true,
+    lastAccess: true,
+} as const;
 
 export async function GET(req: NextRequest) {
     // Use NextAuth to get the session
@@ -12,20 +29,7 @@ export async function GET(req: NextRequest) {
 
     const user = await prisma.users.findFirst({
         where: { email: email! },
-        select: {
-            id: true,
-            username: true,
-            name: true,
-            email: true,
-            role: true,
-            birthday: true,
-            gender: true,
-            phone: true,
-            avatarUrl: true,
-            bio: true,
-            dateCreated: true,
-            lastAccess: true,
-        },
+        select: profileSelect,
     });
     if (!user) {
         return NextResponse.json(
@@ -36,41 +40,57 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
         user,
     });
+}
 
-    // Decode the token to get user information
+// PATCH /api/v1/auth/me (signed-in user edits their own profile)
+export async function PATCH(req: NextRequest) {
+    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+    if (!token?.email) {
+        return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
 
-    // const token = req.cookies.get("token")?.value;
-    // if (!token) {
-    //     return NextResponse.json({ message: "こんにちは！" }, { status: 200 });
-    // }
+    const body = await req.json().catch(() => null);
+    const validation = profileUpdateSchema.safeParse(body);
+    if (!validation.success) {
+        return NextResponse.json(
+            {
+                message: validation.error.issues[0]?.message ?? "Invalid data",
+                errors: validation.error.issues,
+            },
+            { status: 400 },
+        );
+    }
 
-    // try {
-    //     const decoded = jwt.verify(token, process.env.JWT_SECRET!);
-    //     // Only expose safe fields
-    //     const { username, role, name, birthday, gender, phone } =
-    //         decoded as any;
-    //     return NextResponse.json(
-    //         {
-    //             user: { username, role, name, birthday, gender, phone },
-    //         },
-    //         {
-    //             status: 200,
-    //             headers: {
-    //                 "Cache-Control": "no-cache, no-store, must-revalidate",
-    //                 Pragma: "no-cache",
-    //                 Expires: "0",
-    //             },
-    //         }
-    //     );
-    // } catch (error) {
-    //     const res = NextResponse.json(
-    //         { message: "Invalid token. Cookie will be invalidated" },
-    //         { status: 401 }
-    //     );
-    //     res.headers.set(
-    //         "set-cookie",
-    //         `token=asdf; path=/; samesite=lax; expires=Thu, 01 Jan 1970 00:00:00 GMT`
-    //     );
-    //     return res;
-    // }
+    const { birthday, ...rest } = validation.data;
+    const data: Prisma.usersUpdateManyMutationInput = { ...rest };
+    if (birthday !== undefined) {
+        data.birthday = birthday === null ? null : new Date(birthday);
+    }
+
+    try {
+        // The account is looked up by the session's email, never by a
+        // client-supplied id, so a user can only ever edit themselves.
+        const account = await prisma.users.findFirst({
+            where: { email: token.email },
+            select: { id: true },
+        });
+        if (!account) {
+            return NextResponse.json(
+                { message: "User not found" },
+                { status: 404 },
+            );
+        }
+        const user = await prisma.users.update({
+            where: { id: account.id },
+            data,
+            select: profileSelect,
+        });
+        return NextResponse.json({ user });
+    } catch (error) {
+        console.error("Error updating profile:", error);
+        return NextResponse.json(
+            { message: "Failed to update profile" },
+            { status: 500 },
+        );
+    }
 }

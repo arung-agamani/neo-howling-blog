@@ -1,16 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyRole } from "@/hooks/useRoleAuth";
-import { Unauthorized } from "@/app/api/responses";
 import prisma from "@/utils/prisma";
+import { withAccess } from "@/lib/v2auth";
 
 export const dynamic = "force-dynamic";
 
 // GET /api/v1/dashboard/stats (get dashboard statistics)
-export async function GET(req: NextRequest) {
-    if (!(await verifyRole(req, ["admin", "editor", "user", "guest"]))) {
-        return Unauthorized();
-    }
-
+async function handleGet(req: NextRequest) {
     try {
         const totalPost = await prisma.posts.count();
         const unpubPost = await prisma.posts.count({
@@ -96,3 +91,8 @@ export async function GET(req: NextRequest) {
         );
     }
 }
+
+export const GET = withAccess(
+    { roles: ["admin", "editor", "user", "guest"], permission: "analytics:read" },
+    handleGet,
+);
