@@ -36,3 +36,12 @@ export const MAX_MEDIA_UPLOAD_BYTES = 500 * 1024 * 1024;
  * request bodies above ~4.5 MB, so the single-request upload stays under it.
  */
 export const SHAREX_MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Cache-Control for every media object. Safe because keys are never reused for
+ * different bytes: edits and variants are written to content-versioned keys.
+ */
+export const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
+
+/** Days of API key usage logs kept before the daily purge removes them. */
+export const API_KEY_LOG_RETENTION_DAYS = 90;

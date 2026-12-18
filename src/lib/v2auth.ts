@@ -62,7 +62,7 @@ type Resolved =
           apiKeyId: string;
           scopes: string[];
       }
-    | { kind: "bad-key"; error: string };
+    | { kind: "bad-key"; error: string; apiKeyId?: string };
 
 /**
  * A request that carries an API key is judged on the key alone; it never
@@ -87,7 +87,11 @@ async function resolveIdentity(req: NextRequest): Promise<Resolved> {
                 scopes: result.scopes,
             };
         }
-        return { kind: "bad-key", error: result.error || "Invalid API key" };
+        return {
+            kind: "bad-key",
+            error: result.error || "Invalid API key",
+            apiKeyId: result.rejectedKeyId,
+        };
     }
 
     const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
@@ -109,6 +113,7 @@ function decide(identity: Resolved, options: AccessOptions): AccessResult {
         case "bad-key":
             return {
                 ok: false,
+                apiKeyId: identity.apiKeyId,
                 response: Unauthorized({ message: identity.error }),
             };
         case "session":

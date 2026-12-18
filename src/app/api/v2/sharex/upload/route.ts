@@ -88,7 +88,7 @@ async function handleUpload(
             },
             {
                 postProcessings: config.postProcessings,
-                generateThumbnail: mimeType.startsWith("image/"),
+                variantPresets: ["thumbnail"],
             },
         );
         if (!asset) return fail("Upload failed", 500);

@@ -10,6 +10,7 @@ import {
     SheetHeader,
     SheetTitle,
 } from "@/components/ui/sheet";
+import { getPreviewUrl } from "@/lib/media/format";
 import { EditorBannerField } from "./EditorBannerField";
 import { EditorMediaSheet } from "./EditorMediaSheet";
 import { EditorSlugField } from "./EditorSlugField";
@@ -47,6 +48,10 @@ export function EditorSettingsSheet({
     onUnpublish,
 }: EditorSettingsSheetProps) {
     const [mediaOpen, setMediaOpen] = useState(false);
+    // Library picks preview a medium variant; the saved banner stays the original.
+    const [picked, setPicked] = useState<{ url: string; preview: string } | null>(
+        null,
+    );
 
     return (
         <>
@@ -71,6 +76,11 @@ export function EditorSettingsSheet({
                         />
                         <EditorBannerField
                             bannerUrl={bannerUrl}
+                            previewUrl={
+                                picked?.url === bannerUrl
+                                    ? picked.preview
+                                    : undefined
+                            }
                             onChange={onBannerUrlChange}
                             onChooseFromLibrary={() => setMediaOpen(true)}
                         />
@@ -96,7 +106,10 @@ export function EditorSettingsSheet({
             <EditorMediaSheet
                 open={mediaOpen}
                 onOpenChange={setMediaOpen}
-                onPick={(item) => onBannerUrlChange(item.url)}
+                onPick={(item) => {
+                    setPicked({ url: item.url, preview: getPreviewUrl(item) });
+                    onBannerUrlChange(item.url);
+                }}
             />
         </>
     );

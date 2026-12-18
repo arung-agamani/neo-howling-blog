@@ -11,6 +11,8 @@ namespace NodeJS {
         ANALYTICS_SECRET?: string;
         /** Signs ShareX deletion links. Uploads fail without it. */
         SHAREX_DELETE_SECRET?: string;
+        /** Authorizes the daily API key log purge (Vercel Cron sends it). */
+        CRON_SECRET?: string;
 
         // Optional
         SITE_URL?: string;

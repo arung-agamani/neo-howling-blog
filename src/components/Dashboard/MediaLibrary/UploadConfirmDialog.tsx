@@ -118,7 +118,6 @@ export const UploadConfirmDialog: React.FC<UploadConfirmDialogProps> = ({
             description: "",
             folder: "",
             tags: [],
-            generateThumbnail: false,
         },
     });
 
@@ -160,7 +159,6 @@ export const UploadConfirmDialog: React.FC<UploadConfirmDialogProps> = ({
                         description: "",
                         folder: "",
                         tags: [],
-                        generateThumbnail: false,
                         // Pre-fill with default preset operations for images
                         postProcessings: isImage ? [...defaultOperations] : [],
                     },
@@ -276,7 +274,6 @@ export const UploadConfirmDialog: React.FC<UploadConfirmDialogProps> = ({
                             description: "",
                             folder: currentFormData.folder || "",
                             tags: [],
-                            generateThumbnail: false,
                         },
                     };
                 });

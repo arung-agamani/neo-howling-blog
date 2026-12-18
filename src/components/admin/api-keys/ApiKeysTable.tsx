@@ -31,6 +31,8 @@ const STATUS_BADGE: Record<
 interface ApiKeysTableProps {
     keys: ApiKey[];
     showOwner: boolean;
+    /** Edit is limited to the signed-in user's own keys. */
+    currentUserId?: string;
     onDetails: (key: ApiKey) => void;
     onEdit: (key: ApiKey) => void;
     onRevoke: (key: ApiKey) => void;
@@ -39,6 +41,7 @@ interface ApiKeysTableProps {
 export default function ApiKeysTable({
     keys,
     showOwner,
+    currentUserId,
     onDetails,
     onEdit,
     onRevoke,
@@ -61,6 +64,10 @@ export default function ApiKeysTable({
                     const status = getKeyStatus(key);
                     const badge = STATUS_BADGE[status];
                     const manageable = status !== "revoked";
+                    // Expired keys are final and others' keys are view/revoke only.
+                    const editable =
+                        status === "active" &&
+                        (!key.user || key.user.id === currentUserId);
                     return (
                         <TableRow key={key.id}>
                             <TableCell>
@@ -108,7 +115,7 @@ export default function ApiKeysTable({
                                         variant="ghost"
                                         size="icon"
                                         aria-label="Edit key"
-                                        disabled={!manageable}
+                                        disabled={!editable}
                                         onClick={() => onEdit(key)}
                                     >
                                         <Pencil className="h-4 w-4" />

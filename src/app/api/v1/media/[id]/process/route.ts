@@ -45,7 +45,7 @@ const PostProcessingOperationSchema = z.discriminatedUnion("type", [
 
 // Validation schema for process request
 const ProcessUploadSchema = z.object({
-    generateThumbnail: z.boolean().optional().default(false),
+    generateThumbnail: z.boolean().optional().default(true),
     postProcessings: z.array(PostProcessingOperationSchema).optional(),
     /** Editor uploads use the configured post-processing chain. */
     origin: z.literal("editor").optional(),

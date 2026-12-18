@@ -131,8 +131,9 @@ export interface ImageMetadata {
 
 // WordPress-like image size presets
 export const IMAGE_SIZE_PRESETS = {
-    thumbnail: { width: 150, height: 150, fit: "cover" as ResizeMode },
-    medium: { width: 300, height: 300, fit: "inside" as ResizeMode },
+    // Sized for 2x-DPR library cards (~200px CSS) and the detail preview.
+    thumbnail: { width: 400, height: 400, fit: "cover" as ResizeMode },
+    medium: { width: 800, height: 800, fit: "inside" as ResizeMode },
     medium_large: { width: 768, height: 0, fit: "inside" as ResizeMode },
     large: { width: 1024, height: 1024, fit: "inside" as ResizeMode },
     "2048x2048": { width: 2048, height: 2048, fit: "inside" as ResizeMode },
@@ -209,6 +210,29 @@ export class ImageService {
         };
 
         return await instance.resize(resizeOptions).toBuffer();
+    }
+
+    /**
+     * Render a preset as an upright WebP. Orientation is baked in because
+     * re-encoding drops EXIF; only the first frame of animated input is kept.
+     */
+    async generateWebpVariant(
+        input: Buffer,
+        preset: keyof typeof IMAGE_SIZE_PRESETS,
+        quality = 80,
+    ): Promise<{ buffer: Buffer; width: number; height: number }> {
+        const config = IMAGE_SIZE_PRESETS[preset];
+        const { data, info } = await this.createSharpInstance(input)
+            .rotate()
+            .resize({
+                width: config.width || undefined,
+                height: config.height || undefined,
+                fit: config.fit,
+                withoutEnlargement: true,
+            })
+            .webp({ quality, effort: DEFAULT_COMPRESSION.webp.effort })
+            .toBuffer({ resolveWithObject: true });
+        return { buffer: data, width: info.width, height: info.height };
     }
 
     /**

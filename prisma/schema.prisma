@@ -78,7 +78,7 @@ model apiKeys {
 
   // The key itself - only the hash is stored, prefix is kept for display/identification
   keyHash   String @unique // SHA-256 hash of the full API key
-  keyPrefix String // First 8 chars for identification (e.g., "nhb_abcd...")
+  keyPrefix String // First 12 chars for identification (e.g., "nhb_abcd...")
 
   // Permissions / Scopes
   scopes String[] // What the key can access: ["assets:read", "assets:write", "assets:delete"]
@@ -95,7 +95,7 @@ model apiKeys {
 
   // Relationship - API key belongs to a user
   userId String @db.ObjectId
-  user   users  @relation(fields: [userId], references: [id])
+  user   users  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // Usage logs
   usageLogs apiKeyUsageLogs[]
@@ -117,8 +117,8 @@ model apiKeyUsageLogs {
   userAgent  String? // Client user agent string
   timestamp  DateTime @default(now())
 
-  @@index([apiKeyId])
-  @@index([timestamp])
+  @@index([apiKeyId, timestamp(sort: Desc)])
+  @@index([timestamp]) // retention purge
 }
 
 model sessions {

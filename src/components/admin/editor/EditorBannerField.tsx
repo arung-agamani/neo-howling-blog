@@ -8,12 +8,15 @@ import { Label } from "@/components/ui/label";
 
 interface EditorBannerFieldProps {
     bannerUrl: string;
+    /** Lighter image to preview instead of `bannerUrl`, when known. */
+    previewUrl?: string;
     onChange: (value: string) => void;
     onChooseFromLibrary: () => void;
 }
 
 export function EditorBannerField({
     bannerUrl,
+    previewUrl,
     onChange,
     onChooseFromLibrary,
 }: EditorBannerFieldProps) {
@@ -44,8 +47,8 @@ export function EditorBannerField({
             </Button>
             {bannerUrl.trim() && !previewFailed ? (
                 <img
-                    key={bannerUrl}
-                    src={bannerUrl}
+                    key={previewUrl ?? bannerUrl}
+                    src={previewUrl ?? bannerUrl}
                     alt="Banner preview"
                     onError={() => setPreviewFailed(true)}
                     className="mt-2 aspect-[2/1] w-full rounded-md border object-cover"

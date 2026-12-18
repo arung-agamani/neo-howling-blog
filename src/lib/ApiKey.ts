@@ -44,6 +44,8 @@ export interface ApiKeyValidationResult {
     apiKeyId?: string;
     /** Granted scopes, read in the same query as the key itself. */
     scopes?: string[];
+    /** Set when the key exists, even if rejected, so attempts can be logged. */
+    rejectedKeyId?: string;
     /** The owner's current role, so demotions apply immediately. */
     role?: TUserRoles;
     error?: string;
@@ -80,11 +82,19 @@ export async function validateApiKey(
     }
 
     if (!apiKey.isActive || apiKey.revokedAt) {
-        return { valid: false, error: "API key has been revoked" };
+        return {
+            valid: false,
+            error: "API key has been revoked",
+            rejectedKeyId: apiKey.id,
+        };
     }
 
     if (apiKey.expiresAt && apiKey.expiresAt < new Date()) {
-        return { valid: false, error: "API key has expired" };
+        return {
+            valid: false,
+            error: "API key has expired",
+            rejectedKeyId: apiKey.id,
+        };
     }
 
     return {

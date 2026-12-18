@@ -103,7 +103,7 @@ export function MediaUploadDialog({
             file,
             preview: createPreview(file),
             options: {
-                generateThumbnail: false,
+                generateThumbnail: true,
                 postProcessings: file.type.startsWith("image/")
                     ? [...defaults]
                     : [],
@@ -191,7 +191,7 @@ export function MediaUploadDialog({
             file,
             preview: createPreview(file),
             options: {
-                generateThumbnail: false,
+                generateThumbnail: true,
                 postProcessings: file.type.startsWith("image/")
                     ? [...defaults]
                     : [],
@@ -464,7 +464,7 @@ export function MediaUploadDialog({
                                                     checked={
                                                         item.options
                                                             .generateThumbnail ??
-                                                        false
+                                                        true
                                                     }
                                                     onCheckedChange={(
                                                         checked,

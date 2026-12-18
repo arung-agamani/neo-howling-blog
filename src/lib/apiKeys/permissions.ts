@@ -140,7 +140,7 @@ export const API_KEY_RESOURCES: ApiKeyResource[] = [
         resource: "config",
         label: "Configuration",
         description: "Site configuration and settings",
-        minRole: "editor",
+        minRole: "admin",
         actions: [
             {
                 action: "read",
@@ -158,7 +158,7 @@ export const API_KEY_RESOURCES: ApiKeyResource[] = [
         resource: "users",
         label: "Users",
         description: "User accounts",
-        minRole: "editor",
+        minRole: "admin",
         actions: [
             {
                 action: "read",

@@ -80,6 +80,22 @@ export const getThumbnailUrl = (item: MediaItem): string => {
 };
 
 /**
+ * URL for a medium-sized preview (detail panel, banner preview). Vector and
+ * animated images keep the original; everything else prefers a generated
+ * variant so the full-size file is not downloaded just to be looked at.
+ */
+export const getPreviewUrl = (item: MediaItem): string => {
+    if (item.type !== "Image") return "";
+    if (item.mimeType === "image/svg+xml" || item.mimeType === "image/gif") {
+        return item.url;
+    }
+    const variant =
+        item.variants.find((v) => v.name === "medium") ??
+        item.variants.find((v) => v.name === "large");
+    return variant?.url ?? item.url;
+};
+
+/**
  * Find a variant by name.
  */
 export const getVariantByName = (

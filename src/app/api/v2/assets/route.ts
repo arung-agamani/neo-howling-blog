@@ -9,11 +9,14 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { NextRequest, NextResponse } from "next/server";
 import path from "path";
+import mimeTypes from "mime-types";
 import { z, ZodError } from "zod";
 import { s3Client } from "@/utils/aws-client";
 import { DeleteAssetRequestParams, GeneratePUTSignedURLParams } from "@/types";
 import { FlattenErrors } from "@/lib/ZodError";
 import { withAccess } from "@/lib/v2auth";
+import { resolveUploadConfig } from "@/services/uploadProfiles";
+import { DEFAULT_UPLOAD_BASE_PATH } from "@/utils/storagePath";
 
 const client = new S3Client({
     region: "ap-southeast-1",
@@ -81,6 +84,47 @@ const UploadInputParams = z.object({
     size: z.number(),
 });
 
+/**
+ * A key may only create new objects under the upload root, so `assets:write`
+ * cannot replace existing files, escape the root or upload arbitrary types.
+ */
+async function presignCreateOnly(key: string, mime: string | undefined) {
+    const segments = key.split("/");
+    if (
+        !key.startsWith(`${DEFAULT_UPLOAD_BASE_PATH}/`) ||
+        segments.some((segment) => segment === "" || segment === "..")
+    ) {
+        return {
+            error: `Key must be a clean path under ${DEFAULT_UPLOAD_BASE_PATH}/`,
+        };
+    }
+    const { config } = await resolveUploadConfig("editor");
+    const { allowedMimeTypes } = config;
+    if (!mime || !allowedMimeTypes.includes(mime)) {
+        return { error: `Unsupported file type '${mime ?? "unknown"}'` };
+    }
+    if (mimeTypes.lookup(key) !== mime) {
+        return { error: `File extension does not match '${mime}'` };
+    }
+    const command = new PutObjectCommand({
+        Bucket: process.env.BUCKET_NAME,
+        Key: key,
+        ContentType: mime,
+        IfNoneMatch: "*",
+    });
+    // Sign Content-Type too, so the PUT cannot claim a type other than the
+    // one validated here. The client must send both headers below.
+    const signedUrl = await getSignedUrl(s3Client, command, {
+        expiresIn: 600,
+        signableHeaders: new Set(["content-type"]),
+    });
+    return {
+        signedUrl,
+        key,
+        headers: { "Content-Type": mime, "If-None-Match": "*" },
+    };
+}
+
 async function handlePost(req: NextRequest) {
     try {
         const body = await req.json();
@@ -102,18 +146,20 @@ async function handlePost(req: NextRequest) {
                 });
             }
             const { prefix, filename, mime } = parseRes.data;
-            const command = new PutObjectCommand({
-                Bucket: process.env.BUCKET_NAME,
-                Key: `${prefix}${filename}`,
-                ContentType: mime,
-            });
-            const signedUrl = await getSignedUrl(s3Client, command, {
-                expiresIn: 600,
-            });
+            const presigned = await presignCreateOnly(
+                `${prefix}${filename}`,
+                mime,
+            );
+            if (presigned.error !== undefined) {
+                return BadRequest({ message: presigned.error });
+            }
+            const { signedUrl, key, headers } = presigned;
 
             return NextResponse.json({
                 message: "Presigned URL generated",
                 signedUrl,
+                key,
+                headers,
                 success: true,
             });
         } else {
@@ -124,18 +170,21 @@ async function handlePost(req: NextRequest) {
                     message: "Invalid request payload",
                 });
             }
-            const command = new PutObjectCommand({
-                Bucket: process.env.BUCKET_NAME,
-                Key: `${parseRes.data.date.year}/${parseRes.data.date.month}/${parseRes.data.date.day}/${parseRes.data.name}`,
-                ContentType: parseRes.data.mime,
-            });
-            const signedUrl = await getSignedUrl(s3Client, command, {
-                expiresIn: 600,
-            });
+            const { date, name, mime } = parseRes.data;
+            const presigned = await presignCreateOnly(
+                `${DEFAULT_UPLOAD_BASE_PATH}/${date.year}/${date.month}/${date.day}/${name}`,
+                mime,
+            );
+            if (presigned.error !== undefined) {
+                return BadRequest({ message: presigned.error });
+            }
+            const { signedUrl, key, headers } = presigned;
 
             return NextResponse.json({
                 message: "Presigned URL generated",
                 data: signedUrl,
+                key,
+                headers,
             });
         }
     } catch (error) {

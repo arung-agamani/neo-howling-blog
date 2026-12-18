@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useIsAdmin } from "@/hooks/api/useAuth";
+import { useCurrentUser, useIsAdmin } from "@/hooks/api/useAuth";
 import {
     useApiKeys,
     type ApiKey,
@@ -22,6 +22,7 @@ import ApiKeyDetailSheet from "@/components/admin/api-keys/ApiKeyDetailSheet";
 
 export default function ApiKeysPage() {
     const isAdmin = useIsAdmin();
+    const { data: currentUser } = useCurrentUser();
     const [view, setView] = useState<"mine" | "all">("mine");
     const showAll = isAdmin && view === "all";
     const { data: keys, isLoading, error, refetch } = useApiKeys({
@@ -97,6 +98,7 @@ export default function ApiKeysPage() {
                                 <ApiKeysTable
                                     keys={keys}
                                     showOwner={showAll}
+                                    currentUserId={currentUser?.id}
                                     onDetails={(k) => setDetailId(k.id)}
                                     onEdit={setEditing}
                                     onRevoke={setRevoking}

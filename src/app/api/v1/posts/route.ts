@@ -9,7 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { parsePostSort, postOrderBy } from "@/lib/postListSort";
 import { withoutDiary } from "@/lib/diary";
-import { withAccess } from "@/lib/v2auth";
+import { hasAccess, withAccess } from "@/lib/v2auth";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -119,9 +119,18 @@ export async function GET(req: NextRequest) {
     // Filter parameters
     const includeDiary = searchParams.get("includeDiary") === "true";
     const statusParam = searchParams.get("status") ?? "all";
-    const status = POST_STATUSES.includes(statusParam as PostStatus)
+    const requestedStatus = POST_STATUSES.includes(statusParam as PostStatus)
         ? (statusParam as PostStatus)
         : "all";
+    // Drafts and trash are for the people who edit them; everyone else only
+    // ever sees published posts, whatever status they ask for.
+    const canSeeUnpublished = await hasAccess(req, {
+        roles: ["admin", "editor"],
+        permission: "posts:read",
+    });
+    const status: PostStatus = canSeeUnpublished
+        ? requestedStatus
+        : "published";
     const search = searchParams.get("search")?.trim() ?? "";
     const tagParam = searchParams.get("tags") ?? "";
     const sort = parsePostSort(
@@ -233,7 +242,9 @@ export async function GET(req: NextRequest) {
             hasNextPage: page < totalPages,
             hasPreviousPage: page > 1,
         },
-        counts: { all, published, draft, trash },
+        counts: canSeeUnpublished
+            ? { all, published, draft, trash }
+            : { all: published, published, draft: 0, trash: 0 },
     });
 }
 

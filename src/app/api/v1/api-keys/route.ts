@@ -5,6 +5,7 @@ import {
 } from "@/app/api/responses";
 import { generateApiKey, hashApiKey, getKeyPrefix } from "@/lib/ApiKey";
 import { validateScopesForRole } from "@/lib/apiKeys/permissions";
+import { defaultExpiry, validateExpiry } from "@/lib/apiKeys/expiry";
 import {
     API_KEY_SELECT,
     API_KEY_SELECT_WITH_OWNER,
@@ -88,6 +89,18 @@ export async function POST(req: NextRequest) {
             return BadRequest({ success: false, message: scopeCheck.error });
         }
 
+        // Omitted expiry gets the default; "never" and far dates are limited
+        const expiry =
+            expiresAt === undefined
+                ? { ok: true as const, expiresAt: defaultExpiry() }
+                : validateExpiry(
+                      expiresAt === null ? null : new Date(expiresAt),
+                      manager.role,
+                  );
+        if (!expiry.ok) {
+            return BadRequest({ success: false, message: expiry.error });
+        }
+
         // Generate the raw key
         const rawKey = generateApiKey();
         const keyHash = hashApiKey(rawKey);
@@ -101,7 +114,7 @@ export async function POST(req: NextRequest) {
                 keyHash,
                 keyPrefix,
                 scopes,
-                expiresAt: expiresAt ? new Date(expiresAt) : null,
+                expiresAt: expiry.expiresAt,
                 userId: manager.userId,
             },
             select: API_KEY_SELECT,

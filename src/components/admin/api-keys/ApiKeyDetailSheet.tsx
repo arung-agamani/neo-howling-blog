@@ -56,9 +56,14 @@ export default function ApiKeyDetailSheet({
     keyId,
     onOpenChange,
 }: ApiKeyDetailSheetProps) {
-    const [page, setPage] = useState(1);
-    useEffect(() => setPage(1), [keyId]);
-    const { data, isLoading, isError, error } = useApiKey(keyId, page);
+    // Cursors of the pages visited so far; the last one is the page shown.
+    const [cursors, setCursors] = useState<(string | null)[]>([null]);
+    useEffect(() => setCursors([null]), [keyId]);
+    const page = cursors.length;
+    const { data, isLoading, isError, error } = useApiKey(
+        keyId,
+        cursors[cursors.length - 1],
+    );
     const apiKey = data?.key;
     const pagination = data?.pagination;
 
@@ -208,27 +213,33 @@ export default function ApiKeyDetailSheet({
                                     </TableBody>
                                 </Table>
                             )}
-                            {pagination && pagination.totalPages > 1 && (
+                            {pagination && (page > 1 || pagination.hasMore) && (
                                 <div className="flex items-center justify-between text-sm">
                                     <Button
                                         variant="outline"
                                         size="sm"
                                         disabled={page <= 1}
-                                        onClick={() => setPage((p) => p - 1)}
+                                        onClick={() =>
+                                            setCursors((c) => c.slice(0, -1))
+                                        }
                                     >
-                                        Previous
+                                        Newer
                                     </Button>
                                     <span className="text-muted-foreground">
-                                        Page {pagination.page} of{" "}
-                                        {pagination.totalPages}
+                                        Page {page}
                                     </span>
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        disabled={!pagination.hasMore}
-                                        onClick={() => setPage((p) => p + 1)}
+                                        disabled={!pagination.nextCursor}
+                                        onClick={() =>
+                                            setCursors((c) => [
+                                                ...c,
+                                                pagination.nextCursor,
+                                            ])
+                                        }
                                     >
-                                        Next
+                                        Older
                                     </Button>
                                 </div>
                             )}

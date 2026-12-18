@@ -5,6 +5,7 @@ import {
     NotFound,
 } from "@/app/api/responses";
 import { validateScopesForRole } from "@/lib/apiKeys/permissions";
+import { validateExpiry } from "@/lib/apiKeys/expiry";
 import {
     API_KEY_SELECT,
     API_KEY_SELECT_WITH_OWNER,
@@ -36,35 +37,35 @@ export async function GET(
             });
         }
 
-        // Fetch usage logs with pagination
+        // Logs are newest first and paged by cursor: skip-based paging and
+        // exact counts get slow as the log grows.
         const searchParams = req.nextUrl.searchParams;
-        const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
         const limit = Math.min(
             100,
             Math.max(1, parseInt(searchParams.get("limit") || "20", 10)),
         );
-        const skip = (page - 1) * limit;
+        const cursor = searchParams.get("cursor");
+        if (cursor && !/^[a-f0-9]{24}$/i.test(cursor)) {
+            return BadRequest({ success: false, message: "Invalid cursor" });
+        }
 
-        const [usageLogs, totalLogs] = await Promise.all([
-            prisma.apiKeyUsageLogs.findMany({
-                where: { apiKeyId: id },
-                orderBy: { timestamp: "desc" },
-                skip,
-                take: limit,
-                select: {
-                    id: true,
-                    endpoint: true,
-                    method: true,
-                    statusCode: true,
-                    ipAddress: true,
-                    userAgent: true,
-                    timestamp: true,
-                },
-            }),
-            prisma.apiKeyUsageLogs.count({
-                where: { apiKeyId: id },
-            }),
-        ]);
+        const rows = await prisma.apiKeyUsageLogs.findMany({
+            where: { apiKeyId: id },
+            orderBy: [{ timestamp: "desc" }, { id: "desc" }],
+            take: limit + 1,
+            ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+            select: {
+                id: true,
+                endpoint: true,
+                method: true,
+                statusCode: true,
+                ipAddress: true,
+                userAgent: true,
+                timestamp: true,
+            },
+        });
+        const hasMore = rows.length > limit;
+        const usageLogs = hasMore ? rows.slice(0, limit) : rows;
 
         return NextResponse.json({
             success: true,
@@ -73,11 +74,9 @@ export async function GET(
                 usageLogs,
             },
             pagination: {
-                page,
                 limit,
-                total: totalLogs,
-                totalPages: Math.ceil(totalLogs / limit),
-                hasMore: skip + limit < totalLogs,
+                hasMore,
+                nextCursor: hasMore ? usageLogs[usageLogs.length - 1].id : null,
             },
         });
     } catch (error) {
@@ -116,6 +115,14 @@ export async function PATCH(
             });
         }
 
+        // Expiry is final: renewing means creating a new key.
+        if (existing.expiresAt && existing.expiresAt <= new Date()) {
+            return BadRequest({
+                success: false,
+                message: "Expired keys cannot be edited; create a new key",
+            });
+        }
+
         const body = await req.json();
         const updateData: Record<string, unknown> = {};
 
@@ -138,27 +145,20 @@ export async function PATCH(
         }
 
         if (body.expiresAt !== undefined) {
-            if (body.expiresAt === null) {
-                updateData.expiresAt = null;
-            } else {
-                const expiresAt =
-                    typeof body.expiresAt === "string"
-                        ? new Date(body.expiresAt)
-                        : null;
-                if (!expiresAt || Number.isNaN(expiresAt.getTime())) {
-                    return BadRequest({
-                        success: false,
-                        message: "expiresAt must be an ISO date or null",
-                    });
-                }
-                if (expiresAt <= new Date()) {
-                    return BadRequest({
-                        success: false,
-                        message: "expiresAt must be in the future",
-                    });
-                }
-                updateData.expiresAt = expiresAt;
+            if (body.expiresAt !== null && typeof body.expiresAt !== "string") {
+                return BadRequest({
+                    success: false,
+                    message: "expiresAt must be an ISO date or null",
+                });
             }
+            const expiry = validateExpiry(
+                body.expiresAt === null ? null : new Date(body.expiresAt),
+                manager.role,
+            );
+            if (!expiry.ok) {
+                return BadRequest({ success: false, message: expiry.error });
+            }
+            updateData.expiresAt = expiry.expiresAt;
         }
 
         if (typeof body.name === "string" && body.name.trim().length > 0) {

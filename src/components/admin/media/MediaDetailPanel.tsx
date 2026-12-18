@@ -35,6 +35,7 @@ import {
     formatDimensions,
     formatDuration,
     formatFileSize,
+    getPreviewUrl,
     getVariantsInfo,
     isImage,
     supportsImageProcessing,
@@ -179,7 +180,7 @@ export function MediaDetailPanel({
                     {isImage(item) && item.url ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                            src={item.url}
+                            src={getPreviewUrl(item)}
                             alt={item.altText || item.title || item.filename}
                             className="h-full w-full object-contain"
                             loading="lazy"

@@ -18,7 +18,9 @@ import {
     CopyObjectCommand,
     GetObjectCommand,
     HeadObjectCommand,
+    type HeadObjectCommandOutput,
 } from "@aws-sdk/client-s3";
+import { IMMUTABLE_CACHE_CONTROL } from "@/constants";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import crypto from "crypto";
 import path from "path";
@@ -148,8 +150,15 @@ export interface InitiateUploadResponse {
 }
 
 // Parameters for processing an uploaded asset
+/** Variants every uploaded image gets so the library never loads originals. */
+export const DEFAULT_UPLOAD_VARIANT_PRESETS: (keyof typeof IMAGE_SIZE_PRESETS)[] =
+    ["thumbnail", "medium"];
+
 export interface ProcessUploadParams {
+    /** Defaults to true: images get the default variants. */
     generateThumbnail?: boolean;
+    /** Overrides which variants `generateThumbnail` creates. */
+    variantPresets?: (keyof typeof IMAGE_SIZE_PRESETS)[];
     postProcessings?: PostProcessingOperation[];
 }
 
@@ -348,10 +357,58 @@ export class AssetService {
             Key: key,
             Body: buffer,
             ContentType: mimeType,
+            CacheControl: IMMUTABLE_CACHE_CONTROL,
             Metadata: metadata,
         });
 
         await s3Client.send(command);
+    }
+
+    /** `bucket/key` for CopyObject, with every key segment fully encoded. */
+    private copySource(key: string): string {
+        const encoded = key.split("/").map(encodeURIComponent).join("/");
+        return `${this.bucketName}/${encoded}`;
+    }
+
+    /**
+     * `key` with a short content hash before the extension. A different
+     * result always gets a different key, which is what lets the object be
+     * cached as immutable.
+     */
+    private versionedKey(key: string, content: Buffer): string {
+        const ext = path.extname(key);
+        const stem = key
+            .slice(0, key.length - ext.length)
+            .replace(/-v[0-9a-f]{8}$/, "");
+        const hash = crypto
+            .createHash("sha256")
+            .update(content)
+            .digest("hex")
+            .slice(0, 8);
+        return `${stem}-v${hash}${ext}`;
+    }
+
+    /**
+     * Rewrite an object's metadata in place so it carries the immutable
+     * Cache-Control. Used for presigned uploads, where the browser (not this
+     * server) wrote the object without it.
+     */
+    private async ensureImmutableCacheControl(
+        key: string,
+        head: HeadObjectCommandOutput,
+    ): Promise<void> {
+        if (head.CacheControl === IMMUTABLE_CACHE_CONTROL) return;
+        await s3Client.send(
+            new CopyObjectCommand({
+                Bucket: this.bucketName,
+                CopySource: this.copySource(key),
+                Key: key,
+                MetadataDirective: "REPLACE",
+                CacheControl: IMMUTABLE_CACHE_CONTROL,
+                ContentType: head.ContentType,
+                Metadata: head.Metadata,
+            }),
+        );
     }
 
     /**
@@ -375,7 +432,7 @@ export class AssetService {
     ): Promise<void> {
         const command = new CopyObjectCommand({
             Bucket: this.bucketName,
-            CopySource: encodeURI(`${this.bucketName}/${sourceKey}`),
+            CopySource: this.copySource(sourceKey),
             Key: targetKey,
         });
 
@@ -712,7 +769,11 @@ export class AssetService {
      * Extracts metadata, applies post-processing operations, generates variants if requested
      */
     async processUpload(assetId: string, params: ProcessUploadParams = {}) {
-        const { generateThumbnail = false, postProcessings = [] } = params;
+        const {
+            generateThumbnail = true,
+            variantPresets = DEFAULT_UPLOAD_VARIANT_PRESETS,
+            postProcessings = [],
+        } = params;
 
         // Get the asset
         const asset = await this.db.assets.findUnique({
@@ -762,6 +823,17 @@ export class AssetService {
             try {
                 const headResponse = await s3Client.send(headCommand);
                 actualFileSize = headResponse.ContentLength || asset.fileSize;
+                // Best effort: the file is stored either way, only the cache
+                // header is missing (the backfill script can fix it later).
+                await this.ensureImmutableCacheControl(
+                    asset.storageKey!,
+                    headResponse,
+                ).catch((error) =>
+                    console.warn(
+                        `Failed to set Cache-Control on ${asset.storageKey}:`,
+                        error,
+                    ),
+                );
             } catch (error) {
                 // File doesn't exist in S3
                 await this.db.assets.update({
@@ -908,9 +980,11 @@ export class AssetService {
 
             // Generate thumbnail if requested and it's an image
             if (generateThumbnail && asset.type === AssetType.Image) {
-                await this.generateImageVariantsForAsset(assetId, updatedAsset, [
-                    "thumbnail",
-                ]);
+                await this.generateImageVariantsForAsset(
+                    assetId,
+                    updatedAsset,
+                    variantPresets,
+                );
             }
 
             // Fetch the final asset with variants
@@ -1440,6 +1514,8 @@ export class AssetService {
         variantBuffer: Buffer,
         width?: number,
         height?: number,
+        /** Set when the bytes are not in the original's format. */
+        encoding?: { ext: string; mimeType: string },
     ) {
         const asset = await this.getAssetById(assetId);
         if (!asset) {
@@ -1447,12 +1523,19 @@ export class AssetService {
         }
 
         // Generate storage path for variant
-        const ext = path.extname(asset.filename);
+        const ext = encoding?.ext ?? path.extname(asset.filename);
         const baseName = path.parse(asset.filename).name;
-        const variantPath = `${path.dirname(asset.path)}/${baseName}-${variantName}${ext}`;
+        const variantPath = this.versionedKey(
+            `${path.dirname(asset.path)}/${baseName}-${variantName}${ext}`,
+            variantBuffer,
+        );
 
         // Upload variant to S3
-        await this.uploadToS3(variantBuffer, variantPath, asset.mimeType);
+        await this.uploadToS3(
+            variantBuffer,
+            variantPath,
+            encoding?.mimeType ?? asset.mimeType,
+        );
 
         // Get variant file size
         const fileSize = variantBuffer.length;
@@ -1593,6 +1676,9 @@ export class AssetService {
             throw new Error("Asset storage key not found");
         }
 
+        // Vector images are already tiny and sharp would rasterize them.
+        if (asset.mimeType === "image/svg+xml") return [];
+
         // Download the original image from S3
         const command = new GetObjectCommand({
             Bucket: this.bucketName,
@@ -1602,29 +1688,42 @@ export class AssetService {
         const response = await s3Client.send(command);
         const originalBuffer = await this.streamToBuffer(response.Body as any);
 
-        // Generate variants using ImageService
-        const variantBuffers = await this.imageService.generateVariants(
-            originalBuffer,
-            presets,
-        );
-
-        // Upload each variant
+        // Library previews are WebP regardless of the original's format.
         const variants = [];
-        for (const [presetName, variantBuffer] of Object.entries(
-            variantBuffers,
-        )) {
+        for (const presetName of presets) {
             try {
-                // Get dimensions of the variant
-                const variantMetadata =
-                    await this.imageService.getMetadata(variantBuffer);
+                const rendered = await this.imageService.generateWebpVariant(
+                    originalBuffer,
+                    presetName,
+                );
 
+                // Regenerating replaces the old variant. The row goes first
+                // (name is unique per asset); its S3 object goes once the new
+                // one is stored, unless the bytes (and so the key) are equal.
+                const previous = await this.db.assetVariant.findFirst({
+                    where: { assetId, name: presetName },
+                });
+                if (previous) {
+                    await this.db.assetVariant.delete({
+                        where: { id: previous.id },
+                    });
+                }
                 const variant = await this.createAssetVariant(
                     assetId,
                     presetName,
-                    variantBuffer,
-                    variantMetadata.width,
-                    variantMetadata.height,
+                    rendered.buffer,
+                    rendered.width,
+                    rendered.height,
+                    { ext: ".webp", mimeType: "image/webp" },
                 );
+                if (previous && previous.path !== variant.path) {
+                    await this.deleteFromS3(previous.path).catch((error) =>
+                        console.warn(
+                            `Failed to delete replaced variant ${previous.path}:`,
+                            error,
+                        ),
+                    );
+                }
 
                 variants.push(variant);
             } catch (error) {
@@ -1699,13 +1798,19 @@ export class AssetService {
         // Get new dimensions
         const metadata = await this.imageService.getMetadata(resizedBuffer);
 
-        // Upload resized image (replace original)
-        await this.uploadToS3(resizedBuffer, asset.storageKey, asset.mimeType);
+        // Write to a new key: the old object may sit in browser and CDN
+        // caches as immutable. It is left in place so existing links keep
+        // resolving.
+        const resizedKey = this.versionedKey(asset.storageKey, resizedBuffer);
+        await this.uploadToS3(resizedBuffer, resizedKey, asset.mimeType);
 
         // Update database record
         return await this.db.assets.update({
             where: { id: assetId },
             data: {
+                storageKey: resizedKey,
+                path: resizedKey,
+                url: this.generateAssetUrl(resizedKey),
                 width: metadata.width,
                 height: metadata.height,
                 fileSize: resizedBuffer.length,
@@ -1757,17 +1862,20 @@ export class AssetService {
             },
         );
 
-        // Upload compressed image (replace original)
-        await this.uploadToS3(
-            compressedBuffer,
+        // New key for the same reason as resizing; the old object stays put.
+        const compressedKey = this.versionedKey(
             asset.storageKey,
-            asset.mimeType,
+            compressedBuffer,
         );
+        await this.uploadToS3(compressedBuffer, compressedKey, asset.mimeType);
 
-        // Update file size in database
+        // Update file size and location in database
         return await this.db.assets.update({
             where: { id: assetId },
             data: {
+                storageKey: compressedKey,
+                path: compressedKey,
+                url: this.generateAssetUrl(compressedKey),
                 fileSize: compressedBuffer.length,
             },
             include: {

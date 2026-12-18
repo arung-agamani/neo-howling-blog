@@ -16,6 +16,7 @@ import {
     getExpirationDate,
     type ExpirationPreset,
 } from "@/lib/apiKeys/format";
+import { useIsAdmin } from "@/hooks/api/useAuth";
 import PermissionGrid from "./PermissionGrid";
 
 export interface ApiKeyFormValues {
@@ -55,6 +56,7 @@ export default function ApiKeyForm({
     onSubmit,
     onCancel,
 }: ApiKeyFormProps) {
+    const isAdmin = useIsAdmin();
     const [name, setName] = useState(initial?.name ?? "");
     const [description, setDescription] = useState(initial?.description ?? "");
     const [scopes, setScopes] = useState<string[]>(initial?.scopes ?? []);
@@ -64,11 +66,13 @@ export default function ApiKeyForm({
 
     const trimmed = name.trim();
     const valid = trimmed.length > 0 && trimmed.length <= 64 && scopes.length > 0;
-    const choices = (
-        editing
-            ? ["keep", "30d", "90d", "180d", "365d", "never"]
-            : ["30d", "90d", "180d", "365d", "never"]
-    ) as ExpiryChoice[];
+    const durations: ExpiryChoice[] = ["30d", "90d", "180d", "365d"];
+    // Only admins may issue keys that never expire.
+    const choices: ExpiryChoice[] = [
+        ...(editing ? (["keep"] as const) : []),
+        ...durations,
+        ...(isAdmin ? (["never"] as const) : []),
+    ];
 
     const submit = (event: React.FormEvent) => {
         event.preventDefault();

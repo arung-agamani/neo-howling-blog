@@ -37,11 +37,10 @@ export interface ApiKeyDetail extends ApiKey {
 }
 
 export interface ApiKeyPagination {
-    page: number;
     limit: number;
-    total: number;
-    totalPages: number;
     hasMore: boolean;
+    /** Pass as `cursor` to fetch the next (older) page of logs. */
+    nextCursor: string | null;
 }
 
 export interface ApiKeyDetailResult {
@@ -73,8 +72,8 @@ export const apiKeysKeys = {
     lists: () => [...apiKeysKeys.all, "list"] as const,
     list: (all: boolean) => [...apiKeysKeys.lists(), { all }] as const,
     details: () => [...apiKeysKeys.all, "detail"] as const,
-    detail: (id: string, page: number) =>
-        [...apiKeysKeys.details(), id, page] as const,
+    detail: (id: string, cursor: string | null) =>
+        [...apiKeysKeys.details(), id, cursor] as const,
 };
 
 // The route answers failures with `{ message }`; surface that text instead of
@@ -115,16 +114,18 @@ export const useApiKeys = ({ all = false }: { all?: boolean } = {}) =>
         },
     });
 
-export const useApiKey = (id: string | null, page: number = 1) =>
+export const useApiKey = (id: string | null, cursor: string | null = null) =>
     useQuery({
-        queryKey: apiKeysKeys.detail(id ?? "", page),
+        queryKey: apiKeysKeys.detail(id ?? "", cursor),
         enabled: !!id,
         queryFn: async (): Promise<ApiKeyDetailResult> => {
             const res = await get<{
                 data: ApiKeyDetail;
                 pagination: ApiKeyPagination;
             }>(
-                `api-keys/${id}?page=${page}&limit=${API_KEY_LOG_PAGE_SIZE}`,
+                `api-keys/${id}?limit=${API_KEY_LOG_PAGE_SIZE}${
+                    cursor ? `&cursor=${cursor}` : ""
+                }`,
             );
             return { key: res.data, pagination: res.pagination };
         },

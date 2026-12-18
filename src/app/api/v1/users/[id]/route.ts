@@ -13,6 +13,7 @@ import {
     Unauthorized,
 } from "@/app/api/responses";
 import { withAccess } from "@/lib/v2auth";
+import { revokeKeysExceedingRole } from "@/lib/apiKeys/management";
 
 const userSelect = {
     id: true,
@@ -142,6 +143,12 @@ export async function PATCH(
             data: updateData,
             select: userSelect,
         });
+        if (rest.role) {
+            // The role change already succeeded; don't report it as failed.
+            await revokeKeysExceedingRole(user.id, rest.role).catch((error) =>
+                console.error("Failed to revoke keys after role change:", error),
+            );
+        }
         return NextResponse.json({ user });
     } catch (error) {
         if (isMissingRecord(error)) {
