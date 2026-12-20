@@ -16,7 +16,8 @@ import type {
  * a snapshot of editor internals.
  *
  * Structural exceptions (kept, allowlisted):
- * - <pre data-language="x"> on code blocks (language survives hljs; harmless to componentMap)
+ * - <pre data-language="x"><code class="language-x"> on code blocks (read by
+ *   the public renderer's highlighter and by HTML re-import)
  * - <input type="checkbox"> checked state on checkListItem
  * - colspan/rowspan on <td>/<th>
  *
@@ -153,6 +154,16 @@ function cleanElement(el: Element): void {
     const keep = KEEP_ATTRS[tag];
     for (const attr of [...el.attributes]) {
         const name = attr.name.toLowerCase();
+        if (name === "class" && tag === "code") {
+            // `language-x` is the standard code-language marker that
+            // highlighters and HTML re-import read; drop everything else.
+            const language = attr.value
+                .split(/\s+/)
+                .find((token) => token.startsWith("language-"));
+            if (language) el.setAttribute("class", language);
+            else el.removeAttribute(attr.name);
+            continue;
+        }
         if (
             name === "class" ||
             name === "style" ||

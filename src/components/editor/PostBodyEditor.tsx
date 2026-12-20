@@ -9,14 +9,16 @@ import {
     useRef,
     useState,
 } from "react";
-import { BlockNoteEditor } from "@blocknote/core";
+import { BlockNoteEditor, filterSuggestionItems } from "@blocknote/core";
 import type { PartialBlock } from "@blocknote/core";
-import { LinkToolbarController } from "@blocknote/react";
+import {
+    LinkToolbarController,
+    SuggestionMenuController,
+} from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
 import "@blocknote/shadcn/style.css";
 import "./editor.css";
-import { AlertCircle, Film, Music, Youtube } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AlertCircle } from "lucide-react";
 import { useUploadConfig } from "@/hooks/api/useUploadConfig";
 import { useInstantImageUpload } from "./useInstantImageUpload";
 import { OPTIMISTIC_UPLOAD_LIMITS } from "./uploadEditorImage";
@@ -24,10 +26,11 @@ import { EditorLinkToolbar } from "./EditorLinkToolbar";
 import { editorSchema } from "./schema";
 import { parsePastedImageUrl } from "./pastedImageUrl";
 import { markdownLinkExtension } from "./markdownLinkExtension";
-import InsertMediaDialog, { nameFromUrl } from "./InsertMediaDialog";
-import type { MediaKind } from "./InsertMediaDialog";
-import InsertYouTubeDialog from "./InsertYouTubeDialog";
-import type { YouTubeVideo } from "./youtube/parseYouTubeUrl";
+import { nameFromUrl } from "./InsertMediaDialog";
+import InsertEmbedDialog from "./InsertEmbedDialog";
+import { EMBED_PROVIDERS, findEmbedForText } from "./embeds";
+import type { EmbedBlockProps, EmbedProvider } from "./embeds";
+import { getEditorSlashMenuItems } from "./slashMenu";
 import {
     buildSnapshot,
     countWords,
@@ -52,9 +55,17 @@ export interface PostBodyEditorHandle {
         deltaJson?: string | null;
         html?: string | null;
     }) => void;
-    /** Insert an image block at the caret (or the end of the document). */
-    insertImage: (image: { url: string; name?: string }) => void;
+    /** Insert a media block at the caret (or the end of the document). */
+    insertMedia: (media: {
+        type: EditorMediaType;
+        url: string;
+        name?: string;
+    }) => void;
+    /** Put the caret back in the document. */
+    focus: () => void;
 }
+
+export type EditorMediaType = "image" | "video" | "audio";
 
 interface PostBodyEditorProps {
     /** Changes when a different post is opened; controls initial loading. */
@@ -87,8 +98,10 @@ const PostBodyEditor = forwardRef<PostBodyEditorHandle, PostBodyEditorProps>(
         ref,
     ) {
         const [uploadError, setUploadError] = useState<string | null>(null);
-        const [mediaKind, setMediaKind] = useState<MediaKind | null>(null);
-        const [youtubeOpen, setYoutubeOpen] = useState(false);
+        const [embedProvider, setEmbedProvider] = useState<EmbedProvider>(
+            EMBED_PROVIDERS[0],
+        );
+        const [embedOpen, setEmbedOpen] = useState(false);
 
         const { data: uploadConfig } = useUploadConfig("editor");
         const limits = useMemo(
@@ -107,7 +120,9 @@ const PostBodyEditor = forwardRef<PostBodyEditorHandle, PostBodyEditorProps>(
         const { editorRef, uploadFile } = useInstantImageUpload(limits);
 
         // Set once the insert helper exists; the editor is created before it.
-        const pasteImageRef = useRef<((url: string) => void) | null>(null);
+        const insertBlockRef = useRef<((block: InsertableBlock) => void) | null>(
+            null,
+        );
 
         const editor = useMemo(
             () =>
@@ -118,16 +133,19 @@ const PostBodyEditor = forwardRef<PostBodyEditorHandle, PostBodyEditorProps>(
                             (item) => item.kind === "file",
                         );
                         // Over selected text a pasted URL should stay a link
-                        // target, and copied image files go through upload.
-                        const imageUrl =
-                            !hasFile && target.prosemirrorState.selection.empty
-                                ? parsePastedImageUrl(
-                                      clipboard?.getData("text/plain"),
-                                  )
+                        // target, copied image files go through upload, and
+                        // code blocks keep links as literal text.
+                        const text =
+                            !hasFile &&
+                            target.prosemirrorState.selection.empty &&
+                            target.getTextCursorPosition().block.type !==
+                                "codeBlock"
+                                ? clipboard?.getData("text/plain")
                                 : null;
-                        if (imageUrl && pasteImageRef.current) {
+                        const block = text ? blockForPastedLink(text) : null;
+                        if (block && insertBlockRef.current) {
                             event.preventDefault();
-                            pasteImageRef.current(imageUrl);
+                            insertBlockRef.current(block);
                             return true;
                         }
                         return defaultPasteHandler();
@@ -198,21 +216,52 @@ const PostBodyEditor = forwardRef<PostBodyEditorHandle, PostBodyEditorProps>(
                         "after",
                     )[0]?.id;
                 }
-                if (insertedId) revealBlock(insertedId);
+                if (!insertedId) return;
+
+                // Media and embeds hold no text: continue writing below them.
+                const next = editor.getNextBlock(insertedId);
+                const writable =
+                    next && next.content !== undefined
+                        ? next
+                        : editor.insertBlocks(
+                              [{ type: "paragraph" }],
+                              insertedId,
+                              "after",
+                          )[0];
+                if (writable) editor.setTextCursorPosition(writable, "start");
+                revealBlock(insertedId);
             },
             [editor, revealBlock],
         );
 
         useEffect(() => {
-            pasteImageRef.current = (url) =>
-                insertBlockAtCursor({
-                    type: "image",
-                    props: { url, name: nameFromUrl(url) },
-                });
+            insertBlockRef.current = insertBlockAtCursor;
             return () => {
-                pasteImageRef.current = null;
+                insertBlockRef.current = null;
             };
         }, [insertBlockAtCursor]);
+
+        const openEmbedDialog = useCallback((provider: EmbedProvider) => {
+            setEmbedProvider(provider);
+            setEmbedOpen(true);
+        }, []);
+
+        const getSlashMenuItems = useCallback(
+            async (query: string) =>
+                filterSuggestionItems(
+                    getEditorSlashMenuItems(editor, openEmbedDialog),
+                    query,
+                ),
+            [editor, openEmbedDialog],
+        );
+
+        const handleInsertEmbed = (
+            provider: EmbedProvider,
+            props: EmbedBlockProps,
+        ) => {
+            insertBlockAtCursor(embedBlock(provider, props));
+            setEmbedOpen(false);
+        };
 
         useImperativeHandle(
             ref,
@@ -223,11 +272,12 @@ const PostBodyEditor = forwardRef<PostBodyEditorHandle, PostBodyEditorProps>(
                     const blocks = resolveInitialBlocks(editor, deltaJson, html);
                     if (blocks) editor.replaceBlocks(editor.document, blocks);
                 },
-                insertImage: ({ url, name }) =>
+                insertMedia: ({ type, url, name }) =>
                     insertBlockAtCursor({
-                        type: "image",
+                        type,
                         props: { url, name: name ?? nameFromUrl(url) },
                     }),
+                focus: () => editor.focus(),
             }),
             [editor, insertBlockAtCursor],
         );
@@ -281,24 +331,6 @@ const PostBodyEditor = forwardRef<PostBodyEditorHandle, PostBodyEditorProps>(
                 window.removeEventListener("unhandledrejection", onRejected);
         }, []);
 
-        const handleInsertMedia = (kind: MediaKind, url: string) => {
-            const name = nameFromUrl(url);
-            insertBlockAtCursor(
-                kind === "video"
-                    ? { type: "video", props: { url, name } }
-                    : { type: "audio", props: { url, name } },
-            );
-            setMediaKind(null);
-        };
-
-        const handleInsertYouTube = (video: YouTubeVideo) => {
-            insertBlockAtCursor({
-                type: "youtube",
-                props: { url: video.watchUrl, videoId: video.videoId },
-            });
-            setYoutubeOpen(false);
-        };
-
         const handleChange = () => {
             const blocks = editor.document;
             const words = countWords(blocks);
@@ -314,39 +346,6 @@ const PostBodyEditor = forwardRef<PostBodyEditorHandle, PostBodyEditorProps>(
 
         return (
             <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-1">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 px-2 text-xs font-normal text-muted-foreground"
-                        onClick={() => setMediaKind("video")}
-                    >
-                        <Film className="mr-1.5 h-3.5 w-3.5" />
-                        Video
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 px-2 text-xs font-normal text-muted-foreground"
-                        onClick={() => setMediaKind("audio")}
-                    >
-                        <Music className="mr-1.5 h-3.5 w-3.5" />
-                        Audio
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 px-2 text-xs font-normal text-muted-foreground"
-                        onClick={() => setYoutubeOpen(true)}
-                    >
-                        <Youtube className="mr-1.5 h-3.5 w-3.5" />
-                        YouTube
-                    </Button>
-                    <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">
-                        Type / for blocks · paste or drop images to upload
-                    </span>
-                </div>
-
                 {uploadError && (
                     <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
                         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -366,22 +365,25 @@ const PostBodyEditor = forwardRef<PostBodyEditorHandle, PostBodyEditorProps>(
                     onChange={handleChange}
                     className="min-h-[50vh]"
                     linkToolbar={false}
+                    slashMenu={false}
                 >
                     <LinkToolbarController linkToolbar={EditorLinkToolbar} />
+                    <SuggestionMenuController
+                        triggerCharacter="/"
+                        getItems={getSlashMenuItems}
+                    />
                 </BlockNoteView>
 
-                <InsertMediaDialog
-                    kind={mediaKind}
-                    onOpenChange={(open) => {
-                        if (!open) setMediaKind(null);
+                <InsertEmbedDialog
+                    provider={embedProvider}
+                    open={embedOpen}
+                    onOpenChange={setEmbedOpen}
+                    onInsert={handleInsertEmbed}
+                    onCloseAutoFocus={(event) => {
+                        // Back to writing, where the slash menu was opened.
+                        event.preventDefault();
+                        editor.focus();
                     }}
-                    onInsert={handleInsertMedia}
-                />
-
-                <InsertYouTubeDialog
-                    open={youtubeOpen}
-                    onOpenChange={setYoutubeOpen}
-                    onInsert={handleInsertYouTube}
                 />
             </div>
         );
@@ -389,3 +391,25 @@ const PostBodyEditor = forwardRef<PostBodyEditorHandle, PostBodyEditorProps>(
 );
 
 export default PostBodyEditor;
+
+/** The embed block for provider props; embeds are schema blocks by type. */
+function embedBlock(
+    provider: EmbedProvider,
+    props: EmbedBlockProps,
+): InsertableBlock {
+    return { type: provider.type, props } as InsertableBlock;
+}
+
+/**
+ * The block a pasted bare link becomes: an embed for supported providers
+ * (YouTube, …), an image for image URLs, otherwise null (normal paste).
+ */
+function blockForPastedLink(text: string): InsertableBlock | null {
+    const embed = findEmbedForText(text);
+    if (embed) return embedBlock(embed.provider, embed.props);
+
+    const imageUrl = parsePastedImageUrl(text);
+    return imageUrl
+        ? { type: "image", props: { url: imageUrl, name: nameFromUrl(imageUrl) } }
+        : null;
+}

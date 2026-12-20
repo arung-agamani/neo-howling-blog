@@ -1,4 +1,5 @@
 import { BlockNoteSchema, defaultBlockSpecs } from "@blocknote/core";
+import { codeBlockSpec } from "./codeBlock";
 import { YouTubeBlock } from "./youtube/YouTubeBlock";
 
 /**
@@ -8,10 +9,14 @@ import { YouTubeBlock } from "./youtube/YouTubeBlock";
  *
  * Adding block types here is additive for existing content. Removing one is a
  * breaking change for anything already stored.
+ *
+ * Embed blocks (YouTube, …) are also listed in `embeds/index.ts`, which puts
+ * them in the slash menu and the paste-a-link handler.
  */
 export const editorSchema = BlockNoteSchema.create({
     blockSpecs: {
         ...defaultBlockSpecs,
+        codeBlock: codeBlockSpec,
         youtube: YouTubeBlock,
     },
 });

@@ -7,7 +7,11 @@ import {
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { unified } from "unified";
 import rehypeParse from "rehype-parse";
+import rehypeHighlight from "rehype-highlight";
 import rehypeReact from "rehype-react";
+import rehypeCodeLanguage from "./rehypeCodeLanguage";
+import "./post-code.css";
+
 interface HtmlProps extends React.HTMLAttributes<HTMLElement> {
     children?: React.ReactNode;
     alt?: string;
@@ -74,6 +78,23 @@ const CustomBlockquote: React.FC<HtmlProps> = ({ children }) => {
     return <Blockquote className="my-6">{children}</Blockquote>;
 };
 
+/** Code blocks scroll sideways instead of being clipped by the body. */
+const CustomPre: React.FC<HtmlProps> = ({ children }) => (
+    <pre className="post-code my-6 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-4 font-mono text-sm leading-relaxed text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        {children}
+    </pre>
+);
+
+/** Block code (inside <pre>) carries a language/hljs class; inline code does not. */
+const CustomCode: React.FC<HtmlProps> = ({ children, className }) =>
+    className && /\b(language-|hljs)/.test(className) ? (
+        <code className={className}>{children}</code>
+    ) : (
+        <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.875em] dark:bg-slate-800">
+            {children}
+        </code>
+    );
+
 type RehypeComponents = Record<string, React.FC<HtmlProps>>;
 
 const componentMap: RehypeComponents = {
@@ -88,6 +109,8 @@ const componentMap: RehypeComponents = {
     ol: CustomOrderedList,
     li: CustomListItem,
     blockquote: CustomBlockquote,
+    pre: CustomPre,
+    code: CustomCode,
     img: ({ children, ...props }: HtmlProps) => (
         <img {...props} className="my-4" alt={props.alt ?? "Post image"} />
     ),
@@ -132,6 +155,9 @@ const componentMap: RehypeComponents = {
 
 const processor = unified()
     .use(rehypeParse, { fragment: true })
+    .use(rehypeCodeLanguage)
+    // `text` is the editor's "Plain text" language: leave it unhighlighted.
+    .use(rehypeHighlight, { plainText: ["text", "txt", "plaintext"] })
     .use(rehypeReact, {
         Fragment: Fragment,
         jsx: jsx,

@@ -35,6 +35,7 @@ const EditorPage: React.FC = () => {
     const bodyRef = useRef<PostBodyEditorHandle>(null);
     const titleRef = useRef<HTMLInputElement>(null);
     const statusBarRef = useRef<HTMLElement>(null);
+    const mediaInsertedRef = useRef(false);
 
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [mediaBrowserOpen, setMediaBrowserOpen] = useState(false);
@@ -157,12 +158,18 @@ const EditorPage: React.FC = () => {
             <EditorMediaBrowser
                 open={mediaBrowserOpen}
                 onOpenChange={setMediaBrowserOpen}
-                onInsertImage={(item) =>
-                    bodyRef.current?.insertImage({
-                        url: item.url,
-                        name: item.filename,
-                    })
-                }
+                onInsert={(media) => {
+                    mediaInsertedRef.current = true;
+                    bodyRef.current?.insertMedia(media);
+                }}
+                onCloseAutoFocus={(event) => {
+                    // After inserting, keep writing below the new block;
+                    // a plain close returns focus to the Media button.
+                    if (!mediaInsertedRef.current) return;
+                    mediaInsertedRef.current = false;
+                    event.preventDefault();
+                    bodyRef.current?.focus();
+                }}
             />
 
             <EditorSettingsSheet

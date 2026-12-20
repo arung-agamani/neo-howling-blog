@@ -19,6 +19,15 @@
 }
 
 /*
+ * BlockNote pads the editor 54px left and right to make room for the side
+ * menu (add / drag handle). Match it above and below so the text sits
+ * evenly inside the editor surface.
+ */
+.bn-shadcn .bn-editor {
+    padding-block: 54px;
+}
+
+/*
  * Images inserted by paste/drop start with a local `blob:` preview URL that
  * is swapped for the CDN URL when the upload finishes. Anything not yet
  * uploaded therefore matches `src^="blob:"` and gets a pulsing scrim plus a

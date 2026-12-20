@@ -16,8 +16,9 @@ import { OPTIMISTIC_UPLOAD_LIMITS } from "./uploadEditorImage";
 import { useUploadConfig } from "@/hooks/api/useUploadConfig";
 import { blocksToCleanHtml } from "./blocksToCleanHtml";
 import PostContentRenderer from "@/components/PostContentRenderer";
-import InsertYouTubeDialog from "./InsertYouTubeDialog";
-import type { YouTubeVideo } from "./youtube/parseYouTubeUrl";
+import InsertEmbedDialog from "./InsertEmbedDialog";
+import { youtubeEmbed } from "./embeds/youtube";
+import type { EmbedBlockProps, EmbedProvider } from "./embeds";
 import { editorSchema } from "./schema";
 
 /**
@@ -141,11 +142,14 @@ const BlockNotePoc: React.FC<BlockNotePocProps> = ({
         setMediaKind(null);
     };
 
-    const handleInsertYouTube = (video: YouTubeVideo) => {
+    const handleInsertEmbed = (
+        provider: EmbedProvider,
+        props: EmbedBlockProps,
+    ) => {
         insertBlockAtCursor({
-            type: "youtube",
-            props: { url: video.watchUrl, videoId: video.videoId },
-        });
+            type: provider.type,
+            props,
+        } as Parameters<typeof insertBlockAtCursor>[0]);
         setYoutubeOpen(false);
     };
 
@@ -289,10 +293,11 @@ const BlockNotePoc: React.FC<BlockNotePocProps> = ({
                 onInsert={handleInsertMedia}
             />
 
-            <InsertYouTubeDialog
+            <InsertEmbedDialog
+                provider={youtubeEmbed}
                 open={youtubeOpen}
                 onOpenChange={setYoutubeOpen}
-                onInsert={handleInsertYouTube}
+                onInsert={handleInsertEmbed}
             />
         </div>
     );
