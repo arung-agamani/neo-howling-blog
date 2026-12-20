@@ -36,19 +36,21 @@ export default function PostRowActions({
         <div className="flex shrink-0 items-center gap-1">
             {!inTrash && (
                 <>
-                    {post.isPublished && post.link && (
-                        <Button variant="ghost" size="sm" asChild>
-                            <Link
-                                href={publicPostPath(post)}
-                                target="_blank"
-                                rel="noreferrer"
-                                aria-label={`View ${post.title}`}
-                                title="View post"
-                            >
-                                <Eye className="h-4 w-4" />
-                            </Link>
-                        </Button>
-                    )}
+                    <Button variant="ghost" size="sm" asChild>
+                        <Link
+                            href={
+                                post.isPublished
+                                    ? publicPostPath(post)
+                                    : `/preview/${post.id}`
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={`${post.isPublished ? "View" : "Preview"} ${post.title}`}
+                            title={post.isPublished ? "View post" : "Preview draft"}
+                        >
+                            <Eye className="h-4 w-4" />
+                        </Link>
+                    </Button>
                     <Button variant="ghost" size="sm" asChild>
                         <Link
                             href={`/admin/main/editor?mode=post&id=${post.id}`}

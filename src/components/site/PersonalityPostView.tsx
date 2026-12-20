@@ -52,10 +52,12 @@ export default function PersonalityPostView({
                 </nav>
                 <Heading className="mt-4 mb-2">{post.title}</Heading>
                 <Lead>{post.description}</Lead>
-                <Muted>
-                    Published at:{" "}
-                    {post.publishedAt && <LocalDate date={post.publishedAt} withTime />}{" "}
-                </Muted>
+                {post.publishedAt && (
+                    <Muted>
+                        Published at:{" "}
+                        <LocalDate date={post.publishedAt} withTime />
+                    </Muted>
+                )}
                 <div className="dark:border-b-slate-700 border-b-slate-300 border-b" />
                 <PostContentRenderer html={post.blogContent ?? ""} />
                 <hr />

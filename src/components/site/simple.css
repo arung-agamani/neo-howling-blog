@@ -127,6 +127,23 @@ html[data-site-mode="simple"] .simple-prose img {
     border-radius: 0.5rem;
 }
 
+/* Captioned images centre like bare ones; the figure carries the spacing. */
+html[data-site-mode="simple"] .simple-prose figure {
+    margin: 2rem auto;
+}
+
+html[data-site-mode="simple"] .simple-prose figure > img {
+    margin: 0;
+}
+
+html[data-site-mode="simple"] .simple-prose figcaption {
+    margin-top: 0.625rem;
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 0.8125em;
+    line-height: 1.5;
+    color: hsl(var(--muted-foreground));
+}
+
 html[data-site-mode="simple"] .simple-prose pre {
     margin: 1.75rem 0;
     padding: 1rem 1.125rem;

@@ -1,5 +1,6 @@
 import { TUserRoles } from "@/types";
 import { getToken } from "next-auth/jwt";
+import { headers } from "next/headers";
 import { after, NextRequest, NextResponse } from "next/server";
 import {
     validateApiKey,
@@ -189,6 +190,17 @@ export async function hasAccess(
     options: AccessOptions,
 ): Promise<boolean> {
     return decide(await resolveIdentity(req), options).ok;
+}
+
+/**
+ * `hasAccess` for server components, which see the incoming headers (and
+ * with them the session cookie) but no request object.
+ */
+export async function hasPageAccess(options: AccessOptions): Promise<boolean> {
+    const req = new NextRequest("http://localhost/", {
+        headers: await headers(),
+    });
+    return hasAccess(req, options);
 }
 
 function logUsage(

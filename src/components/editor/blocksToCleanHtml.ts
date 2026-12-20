@@ -23,6 +23,7 @@ import type {
  *
  * Semantic exceptions (kept, required for rendering):
  * - href/src/alt/title on <a>/<img>
+ * - width on <img>: the size an image was resized to in the editor
  *
  * Everything else (bn-* wrappers, data-id/data-node-type, alignment spans,
  * color spans, highlight.js classes) is removed or unwrapped.
@@ -50,7 +51,7 @@ export function blocksToCleanHtml<
 
 const KEEP_ATTRS: Record<string, Record<string, true>> = {
     a: { href: true, title: true },
-    img: { src: true, alt: true, title: true },
+    img: { src: true, alt: true, title: true, width: true },
     pre: { "data-language": true },
     iframe: {
         src: true,

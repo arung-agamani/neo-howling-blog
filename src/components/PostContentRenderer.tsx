@@ -111,8 +111,31 @@ const componentMap: RehypeComponents = {
     blockquote: CustomBlockquote,
     pre: CustomPre,
     code: CustomCode,
-    img: ({ children, ...props }: HtmlProps) => (
-        <img {...props} className="my-4" alt={props.alt ?? "Post image"} />
+    // The editor stores a resized image's width in pixels; `max-w-full`
+    // (Tailwind preflight) still shrinks it on narrow screens.
+    img: ({ children, width, height, ...props }: HtmlProps) => {
+        const pixels = Number(width);
+        return (
+            <img
+                {...props}
+                className="my-4"
+                alt={props.alt ?? "Post image"}
+                style={pixels > 0 ? { width: `${pixels}px` } : undefined}
+            />
+        );
+    },
+    // Captioned images. The figure shrinks to the image, and the caption's
+    // zero width keeps a long caption from widening it: the caption wraps
+    // within the image's width instead.
+    figure: ({ children }: HtmlProps) => (
+        <figure className="my-6 w-fit max-w-full [&>img]:my-0">
+            {children}
+        </figure>
+    ),
+    figcaption: ({ children }: HtmlProps) => (
+        <figcaption className="mt-2 w-0 min-w-full text-center text-[0.875em] leading-snug text-slate-600 dark:text-slate-400">
+            {children}
+        </figcaption>
     ),
     video: ({ children, ...props }: HtmlProps) => (
         <video
