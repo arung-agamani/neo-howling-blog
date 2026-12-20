@@ -27,7 +27,7 @@ export default async function Page(props: { params: Promise<PathParams> }) {
             bannerUrl: true,
             title: true,
             description: true,
-            datePosted: true,
+            publishedAt: true,
             tags: true
         },
         where: {
@@ -37,7 +37,7 @@ export default async function Page(props: { params: Promise<PathParams> }) {
             }
         },
         orderBy: {
-            datePosted: "desc"
+            publishedAt: "desc"
         },
     })
 

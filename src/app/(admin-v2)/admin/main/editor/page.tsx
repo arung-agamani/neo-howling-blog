@@ -8,6 +8,7 @@ import type { PostBodyEditorHandle } from "@/components/editor/PostBodyEditor";
 import { EditorMediaBrowser } from "@/components/admin/editor/EditorMediaBrowser";
 import { EditorHeadingFields } from "@/components/admin/editor/EditorHeadingFields";
 import { EditorLoadingState } from "@/components/admin/editor/EditorLoadingState";
+import { EditorDiagnosticsNotice } from "@/components/admin/editor/EditorDiagnosticsNotice";
 import { EditorRecoveryBanner } from "@/components/admin/editor/EditorRecoveryBanner";
 import { EditorSettingsSheet } from "@/components/admin/editor/EditorSettingsSheet";
 import { EditorSnippetNotice } from "@/components/admin/editor/EditorSnippetNotice";
@@ -20,6 +21,7 @@ import { useEditorRecovery } from "@/hooks/editor/useEditorRecovery";
 import { usePostAutosave } from "@/hooks/editor/usePostAutosave";
 import { usePostEditorDocument } from "@/hooks/editor/usePostEditorDocument";
 import { usePostEditorSave } from "@/hooks/editor/usePostEditorSave";
+import { postDiagnostics } from "@/lib/postDiagnostics";
 
 const EditorPage: React.FC = () => {
     const searchParams = useSearchParams();
@@ -126,6 +128,11 @@ const EditorPage: React.FC = () => {
                     />
                 )}
 
+                <EditorDiagnosticsNotice
+                    diagnostics={postDiagnostics({ bannerUrl: doc.bannerUrl })}
+                    onOpenSettings={() => setSettingsOpen(true)}
+                />
+
                 <EditorHeadingFields
                     title={doc.title}
                     excerpt={doc.excerpt}
@@ -175,10 +182,13 @@ const EditorPage: React.FC = () => {
             <EditorSettingsSheet
                 open={settingsOpen}
                 onOpenChange={setSettingsOpen}
-                hasPost={Boolean(postId)}
+                postId={postId}
                 title={doc.title}
                 slug={doc.slug}
                 savedSlug={doc.savedSlugRef.current}
+                tags={doc.tags}
+                savedTags={post?.tags ?? []}
+                everPublished={Boolean(post?.publishedAt)}
                 bannerUrl={doc.bannerUrl}
                 isPublished={doc.isPublished}
                 isPublishing={save.isPublishing}

@@ -1,23 +1,17 @@
-import Link from "next/link";
 import prisma from "@/utils/prisma";
 import { withoutDiary } from "@/lib/diary";
+import { publicPost } from "@/lib/postVisibility";
 import { FeaturedPostCard, PostCard } from "./SimplePostCard";
+import { SimpleDiaryStrip } from "./SimpleDiary";
+import SimplePager from "./SimplePager";
 import { SITE_NAME, SITE_TAGLINE } from "./siteInfo";
 
 const PAGE_SIZE = 10;
 
-export function parsePageParam(value: string | undefined): number {
-    const page = Number.parseInt(value ?? "", 10);
-    return Number.isFinite(page) && page > 0 ? page : 1;
-}
-
-const pagerLink =
-    "rounded-md border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted";
-
-/** Server-rendered post list; diary entries stay out of the simple view. */
+/** Server-rendered post list; diary entries get their own strip and page. */
 export default async function SimpleHome({ page }: { page: number }) {
     const where = {
-        AND: [{ isPublished: true, deleted: { not: true } }, withoutDiary],
+        AND: [publicPost, withoutDiary],
     };
 
     const [posts, totalCount] = await Promise.all([
@@ -27,12 +21,12 @@ export default async function SimpleHome({ page }: { page: number }) {
                 id: true,
                 title: true,
                 description: true,
-                datePosted: true,
+                publishedAt: true,
                 link: true,
                 tags: true,
                 bannerUrl: true,
             },
-            orderBy: [{ datePosted: "desc" }, { id: "desc" }],
+            orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
             skip: (page - 1) * PAGE_SIZE,
             take: PAGE_SIZE,
         }),
@@ -61,6 +55,8 @@ export default async function SimpleHome({ page }: { page: number }) {
 
             {featured && <FeaturedPostCard post={featured} />}
 
+            {page === 1 && <SimpleDiaryStrip />}
+
             {rest.length > 0 && (
                 <section aria-label="Posts">
                     {page === 1 && (
@@ -76,33 +72,7 @@ export default async function SimpleHome({ page }: { page: number }) {
                 </section>
             )}
 
-            {totalPages > 1 && (
-                <nav
-                    aria-label="Pagination"
-                    className="flex items-center justify-between"
-                >
-                    {page > 1 ? (
-                        <Link
-                            href={page === 2 ? "/" : `/?page=${page - 1}`}
-                            className={pagerLink}
-                        >
-                            ← Newer
-                        </Link>
-                    ) : (
-                        <span />
-                    )}
-                    <span className="text-sm text-muted-foreground">
-                        Page {page} of {totalPages}
-                    </span>
-                    {page < totalPages ? (
-                        <Link href={`/?page=${page + 1}`} className={pagerLink}>
-                            Older →
-                        </Link>
-                    ) : (
-                        <span />
-                    )}
-                </nav>
-            )}
+            <SimplePager page={page} totalPages={totalPages} basePath="/" />
         </div>
     );
 }

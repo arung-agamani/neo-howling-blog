@@ -1,5 +1,6 @@
 import PersonalityHome from "./PersonalityHome";
-import SimpleHome, { parsePageParam } from "@/components/site/SimpleHome";
+import SimpleHome from "@/components/site/SimpleHome";
+import { parsePageParam } from "@/components/site/SimplePager";
 import { getSiteMode } from "@/lib/siteMode.server";
 
 export default async function HomePage({

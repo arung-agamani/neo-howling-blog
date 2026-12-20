@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import Link from "next/link";
+import { publicPostPath } from "@/lib/diary";
 import { Button } from "@/components/ui/button";
 import {
     AlertDialog,
@@ -29,7 +30,7 @@ export default function PostRowActions({
     onRequestPurge,
 }: PostRowActionsProps) {
     const [confirmPurge, setConfirmPurge] = useState(false);
-    const inTrash = Boolean(post.deleted);
+    const inTrash = Boolean(post.deletedAt);
 
     return (
         <div className="flex shrink-0 items-center gap-1">
@@ -38,7 +39,7 @@ export default function PostRowActions({
                     {post.isPublished && post.link && (
                         <Button variant="ghost" size="sm" asChild>
                             <Link
-                                href={`/post/${post.link}`}
+                                href={publicPostPath(post)}
                                 target="_blank"
                                 rel="noreferrer"
                                 aria-label={`View ${post.title}`}

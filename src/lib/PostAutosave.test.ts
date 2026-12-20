@@ -29,7 +29,7 @@ const live = {
     blogContent: "<p>live</p>",
     blogContentDelta: null,
     isPublished: true,
-    deleted: false,
+    deletedAt: null,
     updatedAt: new Date("2026-01-01T00:00:00Z"),
 };
 const edited = {
@@ -113,7 +113,7 @@ describe("AutosavePost", () => {
     });
 
     it("refuses trashed posts", async () => {
-        mockPrisma.posts.findUnique.mockResolvedValue({ ...live, deleted: true });
+        mockPrisma.posts.findUnique.mockResolvedValue({ ...live, deletedAt: new Date("2026-01-05T00:00:00Z") });
         await expect(AutosavePost("p1", "u1", edited)).rejects.toMatchObject({
             code: "trashed",
         });

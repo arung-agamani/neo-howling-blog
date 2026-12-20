@@ -87,22 +87,22 @@ export default function Page() {
         switch (statusFilter) {
             case "published":
                 filtered = filtered.filter(
-                    (post: any) => post.isPublished === true && !post.deleted,
+                    (post: any) => post.isPublished === true && !post.deletedAt,
                 );
                 break;
             case "draft":
                 filtered = filtered.filter(
-                    (post: any) => post.isPublished === false && !post.deleted,
+                    (post: any) => post.isPublished === false && !post.deletedAt,
                 );
                 break;
             case "trash":
                 filtered = filtered.filter(
-                    (post: any) => post.deleted === true,
+                    (post: any) => post.deletedAt != null,
                 );
                 break;
             case "all":
             default:
-                filtered = filtered.filter((post: any) => !post.deleted);
+                filtered = filtered.filter((post: any) => !post.deletedAt);
                 break;
         }
 
@@ -139,14 +139,14 @@ export default function Page() {
     const stats = useMemo(() => {
         if (!data) return { total: 0, published: 0, draft: 0, trash: 0 };
         return {
-            total: data.filter((p: any) => !p.deleted).length,
+            total: data.filter((p: any) => !p.deletedAt).length,
             published: data.filter(
-                (p: any) => p.isPublished === true && !p.deleted,
+                (p: any) => p.isPublished === true && !p.deletedAt,
             ).length,
             draft: data.filter(
-                (p: any) => p.isPublished === false && !p.deleted,
+                (p: any) => p.isPublished === false && !p.deletedAt,
             ).length,
-            trash: data.filter((p: any) => p.deleted === true).length,
+            trash: data.filter((p: any) => p.deletedAt != null).length,
         };
     }, [data]);
 

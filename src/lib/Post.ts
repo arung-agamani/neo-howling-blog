@@ -1,5 +1,6 @@
 import prisma from "@/utils/prisma";
 import { Prisma } from "@prisma/client";
+import { ObjectId } from "mongodb";
 import { applyTagDiff, normalizeTags } from "@/services/tagSync";
 import { ensureUniqueLink } from "@/services/postSlug";
 
@@ -14,32 +15,6 @@ export class DeleteError extends Error {
     }
 }
 
-export async function ListPosts() {
-    const posts = await prisma.posts.findMany({
-        select: {
-            title: true,
-            link: true,
-            tags: true,
-            description: true,
-            bannerUrl: true,
-            isBannerDark: true,
-            isPublished: true,
-            datePosted: true,
-            id: true,
-            updatedAt: true,
-            deleted: true,
-            deletedAt: true,
-        },
-        orderBy: {
-            datePosted: "desc",
-        },
-    });
-
-    return posts;
-}
-
-export type ListPostsResponse = Awaited<ReturnType<typeof ListPosts>>;
-
 export async function GetPost(id: string) {
     const post = await prisma.posts.findFirst({
         where: {
@@ -48,6 +23,16 @@ export async function GetPost(id: string) {
     });
     return post;
 }
+
+/*
+ * Slug lifecycle:
+ * - A post created by autosave uses its id as the slug (provisional).
+ * - A manual save with a title replaces a provisional slug with one derived
+ *   from the title; publishing does the same if it is still provisional.
+ * - Afterwards the slug only changes on an explicit edit. Once the post has
+ *   been public (`publishedAt` set), the replaced slug is kept in
+ *   `previousLinks` so old URLs redirect.
+ */
 
 export interface CreatePostPayload {
     author: string;
@@ -60,19 +45,30 @@ export interface CreatePostPayload {
     blogContentDelta?: string;
 }
 
-export async function CreatePost(data: CreatePostPayload) {
-    // The slug is assigned once, at creation, and must be unique.
-    const link = await ensureUniqueLink(data.title);
+export async function CreatePost(
+    data: CreatePostPayload,
+    { autosave = false }: { autosave?: boolean } = {},
+) {
+    const id = new ObjectId().toHexString();
+    const link =
+        autosave || !data.title.trim()
+            ? id
+            : await ensureUniqueLink(data.title);
     const tags = normalizeTags(data.tags);
+    const now = new Date();
 
     const createRes = await prisma.posts.create({
         data: {
             ...data,
+            id,
             tags,
             link,
-            deleted: false,
-
-            datePosted: new Date(),
+            previousLinks: [],
+            createdAt: now,
+            updatedAt: now,
+            publishedAt: null,
+            isPublished: false,
+            deletedAt: null,
         },
     });
 
@@ -83,6 +79,7 @@ export async function CreatePost(data: CreatePostPayload) {
     return createRes;
 }
 
+/** A content or metadata edit: a manual save in an editor. */
 export interface UpdatePostSchema {
     title?: string;
     /** Explicit slug change; omitted means the current slug is kept. */
@@ -93,41 +90,64 @@ export interface UpdatePostSchema {
     /** JSON block document written by the v2 editor. */
     blogContentDelta?: string | null;
     description?: string;
-    isFeatured?: boolean;
-    isPublished?: boolean;
     tags?: string[];
-    deleted?: boolean;
 }
+
+interface SlugState {
+    id: string;
+    link: string;
+    previousLinks: string[];
+    publishedAt: Date | null;
+}
+
+/** The fields that move `post` to `nextLink`, recording the old slug. */
+function slugChange(
+    post: SlugState,
+    nextLink: string,
+): Pick<Prisma.postsUpdateInput, "link" | "previousLinks"> {
+    // Returning to an old slug makes it current again, not a redirect.
+    const kept = post.previousLinks.filter((link) => link !== nextLink);
+    // Only a slug that may have been shared needs to keep working; the id
+    // always resolves on its own.
+    const record = post.publishedAt !== null && post.link !== post.id;
+    return {
+        link: nextLink,
+        previousLinks: record && !kept.includes(post.link)
+            ? [...kept, post.link]
+            : kept,
+    };
+}
+
+const slugStateSelect = {
+    id: true,
+    link: true,
+    previousLinks: true,
+    publishedAt: true,
+} as const;
 
 export async function UpdatePost(id: string, data: UpdatePostSchema) {
     const before = await prisma.posts.findUnique({
         where: { id },
-        select: { tags: true, deleted: true, link: true },
+        select: { ...slugStateSelect, title: true, tags: true, deletedAt: true },
     });
+    if (!before) return null;
 
-    // Auto-update link if title is being updated
-    const updateData: UpdatePostSchema & {
-        link?: string;
-        updatedAt?: Date;
-        deletedAt?: Date | null;
-    } = {
-        ...data,
+    const { link: requestedLink, ...fields } = data;
+    const updateData: Prisma.postsUpdateInput = {
+        ...fields,
         updatedAt: new Date(),
     };
 
-    // Keep the trash timestamp in step with the flag so restore does not
-    // leave a stale deletion date behind.
-    if (data.deleted === true) updateData.deletedAt = new Date();
-    if (data.deleted === false) updateData.deletedAt = null;
-
-    // The slug is stable: editing the title no longer moves the URL. An
-    // explicit `link` changes it deliberately (and is made unique); legacy
-    // rows without a slug get one derived from the title.
-    const explicitLink = data.link?.trim();
+    const explicitLink = requestedLink?.trim();
+    const title = (data.title ?? before.title).trim();
+    let nextLink: string | undefined;
     if (explicitLink) {
-        updateData.link = await ensureUniqueLink(explicitLink, id);
-    } else if (data.title && !before?.link) {
-        updateData.link = await ensureUniqueLink(data.title, id);
+        nextLink = await ensureUniqueLink(explicitLink, id);
+    } else if (before.link === before.id && title) {
+        nextLink = await ensureUniqueLink(title, id);
+    }
+    if (nextLink && nextLink !== before.link) {
+        Object.assign(updateData, slugChange(before, nextLink));
     }
 
     if (data.tags !== undefined) {
@@ -142,18 +162,18 @@ export async function UpdatePost(id: string, data: UpdatePostSchema) {
     }
 
     const res = await prisma.posts.update({
-        where: {
-            id,
-        },
+        where: { id },
         data: updateData,
     });
 
-    // Trashed posts do not count toward tag membership, so trashing removes
-    // the post from every tag and restoring adds it back.
-    const beforeTags =
-        before && !before.deleted ? normalizeTags(before.tags) : [];
-    const afterTags = res.deleted ? [] : normalizeTags(res.tags);
-    await applyTagDiff(id, beforeTags, afterTags);
+    // Trashed posts do not count toward tag membership.
+    if (!before.deletedAt) {
+        await applyTagDiff(
+            id,
+            normalizeTags(before.tags),
+            normalizeTags(res.tags),
+        );
+    }
 
     // A content save supersedes every autosave slot for this post.
     if (data.blogContent !== undefined) {
@@ -163,32 +183,54 @@ export async function UpdatePost(id: string, data: UpdatePostSchema) {
     return res;
 }
 
-export async function PublishPost(id: string, publish: boolean) {
-    const res = await prisma.posts.update({
-        where: { id },
-        data: { isPublished: publish, updatedAt: new Date() },
-    });
+/**
+ * Publishing freezes the slug: a still-provisional one is derived from the
+ * title first, and the first publish records `publishedAt`, the post date.
+ * Visibility changes do not count as edits, so `updatedAt` is left alone.
+ */
+export async function SetPostPublished(id: string, publish: boolean) {
+    if (!publish) {
+        return prisma.posts.update({
+            where: { id },
+            data: { isPublished: false },
+        });
+    }
 
-    return res;
+    const before = await prisma.posts.findUnique({
+        where: { id },
+        select: { ...slugStateSelect, title: true },
+    });
+    if (!before) return null;
+
+    const data: Prisma.postsUpdateInput = { isPublished: true };
+    if (before.publishedAt === null) data.publishedAt = new Date();
+    if (before.link === before.id && before.title.trim()) {
+        Object.assign(
+            data,
+            slugChange(before, await ensureUniqueLink(before.title, id)),
+        );
+    }
+    return prisma.posts.update({ where: { id }, data });
 }
 
+export async function SetPostFeatured(id: string, isFeatured: boolean) {
+    return prisma.posts.update({ where: { id }, data: { isFeatured } });
+}
+
+/** Moves a post to the trash; its tags stop counting it. */
 export async function DeletePost(id: string) {
     try {
         const before = await prisma.posts.findUnique({
             where: { id },
-            select: { tags: true, deleted: true },
+            select: { tags: true, deletedAt: true },
         });
 
         const res = await prisma.posts.update({
             where: { id },
-            data: {
-                deleted: true,
-                deletedAt: new Date(),
-                updatedAt: new Date(),
-            },
+            data: { deletedAt: before?.deletedAt ?? new Date() },
         });
 
-        if (before && !before.deleted) {
+        if (before && !before.deletedAt) {
             await applyTagDiff(id, normalizeTags(before.tags), []);
         }
 
@@ -202,11 +244,29 @@ export async function DeletePost(id: string) {
     }
 }
 
+/** Takes a post out of the trash; its tags count it again. */
+export async function RestorePost(id: string) {
+    const before = await prisma.posts.findUnique({
+        where: { id },
+        select: { tags: true, deletedAt: true },
+    });
+    if (!before) return null;
+
+    const res = await prisma.posts.update({
+        where: { id },
+        data: { deletedAt: null },
+    });
+    if (before.deletedAt) {
+        await applyTagDiff(id, [], normalizeTags(before.tags));
+    }
+    return res;
+}
+
 export async function HardDeletePost(id: string) {
     try {
         const before = await prisma.posts.findUnique({
             where: { id },
-            select: { tags: true, deleted: true },
+            select: { tags: true, deletedAt: true },
         });
 
         const res = await prisma.posts.delete({
@@ -214,7 +274,7 @@ export async function HardDeletePost(id: string) {
         });
         await prisma.postAutosaves.deleteMany({ where: { postId: id } });
 
-        if (before && !before.deleted) {
+        if (before && !before.deletedAt) {
             await applyTagDiff(id, normalizeTags(before.tags), []);
         }
 

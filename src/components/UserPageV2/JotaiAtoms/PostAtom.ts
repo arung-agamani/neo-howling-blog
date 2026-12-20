@@ -18,6 +18,8 @@ const initialState: PostsState = {
 };
 
 export const PostsStateAtom = atom<PostsState>(initialState);
+/** The `/diary` feed; separate so it never mixes with the home feed. */
+export const DiaryPostsStateAtom = atom<PostsState>(initialState);
 
 // Legacy atom for backward compatibility
 export const APIResultPostsAtom = atom(

@@ -20,10 +20,13 @@ import { V1_SNIPPET_EDITOR_PATH } from "./constants";
 interface EditorSettingsSheetProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    hasPost: boolean;
+    postId: string;
     title: string;
     slug: string;
     savedSlug: string;
+    tags: string[];
+    savedTags: string[];
+    everPublished: boolean;
     bannerUrl: string;
     isPublished: boolean;
     isPublishing: boolean;
@@ -36,10 +39,13 @@ interface EditorSettingsSheetProps {
 export function EditorSettingsSheet({
     open,
     onOpenChange,
-    hasPost,
+    postId,
     title,
     slug,
     savedSlug,
+    tags,
+    savedTags,
+    everPublished,
     bannerUrl,
     isPublished,
     isPublishing,
@@ -67,11 +73,13 @@ export function EditorSettingsSheet({
 
                     <div className="space-y-5">
                         <EditorSlugField
-                            hasPost={hasPost}
+                            postId={postId}
                             title={title}
                             slug={slug}
                             savedSlug={savedSlug}
-                            isPublished={isPublished}
+                            tags={tags}
+                            savedTags={savedTags}
+                            everPublished={everPublished}
                             onChange={onSlugChange}
                         />
                         <EditorBannerField

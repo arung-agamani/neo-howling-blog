@@ -5,7 +5,10 @@ const make = (id: string, extra: Partial<Post>): Post => ({
     id,
     title: id,
     link: id,
-    datePosted: "2026-01-01",
+    createdAt: "2026-01-01",
+    updatedAt: "2026-01-01",
+    publishedAt: null,
+    deletedAt: null,
     tags: [],
     isPublished: false,
     ...extra,
@@ -14,7 +17,7 @@ const make = (id: string, extra: Partial<Post>): Post => ({
 const posts = [
     make("draft", {}),
     make("live", { isPublished: true }),
-    make("gone", { deleted: true }),
+    make("gone", { deletedAt: "2026-02-01" }),
 ];
 
 const ids = (list: Post[]) => list.map((post) => post.id);
@@ -26,7 +29,7 @@ describe("eligiblePosts", () => {
     });
 
     it("never publishes a trashed post", () => {
-        const trashedDraft = make("t", { deleted: true, isPublished: false });
+        const trashedDraft = make("t", { deletedAt: "2026-02-01", isPublished: false });
         expect(eligiblePosts("publish", [trashedDraft])).toEqual([]);
     });
 

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { publicPostPath } from "@/lib/diary";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { HTTPError } from "ky";
 import { Badge } from "@/components/ui/badge";
@@ -49,9 +50,9 @@ export default function PostAnalyticsView({
                                     <Badge variant="outline">Deleted post</Badge>
                                 ) : (
                                     <>
-                                        <span>Published {formatDate(data.post.datePosted)}</span>
+                                        <span>Published {formatDate(data.post.publishedAt)}</span>
                                         <Link
-                                            href={`/post/${data.post.link ?? data.post.postId}`}
+                                            href={publicPostPath({ id: data.post.postId, link: data.post.link, tags: data.post.tags })}
                                             target="_blank"
                                             className="inline-flex items-center gap-1 hover:text-foreground"
                                         >

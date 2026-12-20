@@ -48,7 +48,7 @@ export default function TagPostsList({ posts }: { posts: TagPostSummary[] }) {
                                         </Badge>
                                     </p>
                                     <p className="truncate text-sm text-muted-foreground">
-                                        {formatDate(post.datePosted)}
+                                        {formatDate(post.publishedAt)}
                                         {post.description
                                             ? ` · ${post.description}`
                                             : ""}

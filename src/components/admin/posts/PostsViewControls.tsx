@@ -12,8 +12,10 @@ import { parsePostSort, type PostSort } from "@/lib/postListSort";
 import { POST_VIEW_MODES, type PostViewMode } from "./types";
 
 const SORT_OPTIONS = [
-    { value: "date:desc", label: "Newest first" },
-    { value: "date:asc", label: "Oldest first" },
+    { value: "created:desc", label: "Newest first" },
+    { value: "created:asc", label: "Oldest first" },
+    { value: "published:desc", label: "Recently published" },
+    { value: "published:asc", label: "First published" },
     { value: "updated:desc", label: "Recently updated" },
     { value: "updated:asc", label: "Least recently updated" },
     { value: "title:asc", label: "Title A–Z" },

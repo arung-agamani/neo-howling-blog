@@ -54,7 +54,7 @@ export default function PersonalityPostView({
                 <Lead>{post.description}</Lead>
                 <Muted>
                     Published at:{" "}
-                    <LocalDate date={post.datePosted} withTime />{" "}
+                    {post.publishedAt && <LocalDate date={post.publishedAt} withTime />}{" "}
                 </Muted>
                 <div className="dark:border-b-slate-700 border-b-slate-300 border-b" />
                 <PostContentRenderer html={post.blogContent ?? ""} />

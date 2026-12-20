@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/table";
 import type { Post, PostActionHandlers } from "./types";
 import PostRowActions from "./PostRowActions";
+import PostDiagnostics from "./PostDiagnostics";
 import PostStatusBadge from "./PostStatusBadge";
 import { formatDate, getAuthorDisplayName } from "./utils";
 
@@ -30,15 +31,16 @@ export default function PostsDataTable({
 }: PostsDataTableProps) {
     return (
         <div className="overflow-x-auto rounded-lg border">
-            <Table className="min-w-[56rem]">
+            <Table className="min-w-[64rem]">
                 <TableHeader>
                     <TableRow>
                         <TableHead className="w-10" />
                         <TableHead>Title</TableHead>
                         <TableHead className="w-28">Status</TableHead>
                         <TableHead className="w-[18%]">Tags</TableHead>
-                        <TableHead className="w-28">Posted</TableHead>
+                        <TableHead className="w-28">Created</TableHead>
                         <TableHead className="w-28">Updated</TableHead>
+                        <TableHead className="w-28">Published</TableHead>
                         <TableHead className="w-44 text-right">
                             Actions
                         </TableHead>
@@ -68,7 +70,10 @@ export default function PostsDataTable({
                                 </p>
                             </TableCell>
                             <TableCell className="align-top">
-                                <PostStatusBadge post={post} />
+                                <div className="flex flex-col items-start gap-1">
+                                    <PostStatusBadge post={post} />
+                                    <PostDiagnostics post={post} />
+                                </div>
                             </TableCell>
                             <TableCell className="align-top">
                                 <div className="flex flex-wrap gap-1">
@@ -92,12 +97,13 @@ export default function PostsDataTable({
                                 </div>
                             </TableCell>
                             <TableCell className="align-top text-sm text-muted-foreground">
-                                {formatDate(post.datePosted)}
+                                {formatDate(post.createdAt)}
                             </TableCell>
                             <TableCell className="align-top text-sm text-muted-foreground">
-                                {post.updatedAt
-                                    ? formatDate(post.updatedAt)
-                                    : "—"}
+                                {formatDate(post.updatedAt)}
+                            </TableCell>
+                            <TableCell className="align-top text-sm text-muted-foreground">
+                                {formatDate(post.publishedAt)}
                             </TableCell>
                             <TableCell className="align-top">
                                 <div className="flex justify-end">

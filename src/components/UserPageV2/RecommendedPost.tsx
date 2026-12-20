@@ -1,6 +1,7 @@
 "use client";
 import { ApiV1Response, RecommendedPost } from "@/app/(user)/APIContract";
 import Link from "next/link";
+import { publicPostPath } from "@/lib/diary";
 import React, { useState, useEffect, useCallback } from "react";
 import { useInView } from "react-intersection-observer";
 import { Heading, Lead, Text } from "../Typography";
@@ -43,7 +44,7 @@ const RecommendedPosts: React.FC<Props> = ({ postId }) => {
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {recommendedPosts.data.slice(0, 3).map((post) => (
                                 <Link
-                                    href={`/post/${post.link || post.id}`}
+                                    href={publicPostPath(post)}
                                     key={post.id}
                                     className="bg-slate-100 dark:bg-gray-800 border-0 border-slate-300 dark:border-slate-900 dark:shadow-sm dark:shadow-slate-600 rounded-lg overflow-hidden shadow-sm shadow-slate-400 hover:shadow-md hover:shadow-slate-400 transition-shadow duration-300"
                                 >
@@ -59,9 +60,8 @@ const RecommendedPosts: React.FC<Props> = ({ postId }) => {
                                             {post.description}
                                         </Lead>
                                         <Text className="" size="xs">
-                                            {new Date(
-                                                post.datePosted,
-                                            ).toLocaleDateString()}
+                                            {post.publishedAt &&
+                                                new Date(post.publishedAt).toLocaleDateString()}
                                         </Text>
                                     </div>
                                 </Link>

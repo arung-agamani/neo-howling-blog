@@ -5,13 +5,14 @@ export interface Post {
     title: string;
     link: string;
     author?: string;
-    datePosted: string;
-    updatedAt?: string;
+    createdAt: string;
+    publishedAt: string | null;
+    updatedAt: string;
     description?: string;
     tags: string[];
     bannerUrl?: string;
     isPublished: boolean;
-    deleted?: boolean;
+    deletedAt: string | null;
 }
 
 export type FilterStatus = "all" | "published" | "draft" | "trash";

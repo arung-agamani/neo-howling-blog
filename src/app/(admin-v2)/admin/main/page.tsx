@@ -18,6 +18,7 @@ import {
     Edit,
 } from "lucide-react";
 import Link from "next/link";
+import { publicPostPath } from "@/lib/diary";
 import { useDashboardStats } from "@/hooks/api/useDashboardStats";
 import DashboardAnalyticsWidget from "@/components/admin/analytics/DashboardAnalyticsWidget";
 
@@ -178,7 +179,7 @@ export default function Page() {
                                                 asChild
                                             >
                                                 <Link
-                                                    href={`/post/${post.link}`}
+                                                    href={publicPostPath(post)}
                                                     target="_blank"
                                                     rel="noreferrer"
                                                     aria-label={`View ${post.title}`}

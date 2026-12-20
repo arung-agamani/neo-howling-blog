@@ -30,14 +30,14 @@ export default async function Page(props: { params: Promise<Params> }) {
             bannerUrl: true,
             title: true,
             description: true,
-            datePosted: true,
+            publishedAt: true,
             tags: true,
         },
         where: {
             isPublished: true,
         },
         orderBy: {
-            datePosted: "desc",
+            publishedAt: "desc",
         },
         take: 8,
         skip: Number(page - 1) * 8,

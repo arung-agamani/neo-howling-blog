@@ -17,6 +17,10 @@ model blogusers {
   username    String   @unique
 }
 
+/// Lifecycle: `createdAt` when the row is created, `updatedAt` on content or
+/// metadata edits (not on publish/unpublish/trash), `publishedAt` once on the
+/// first publish and never cleared (also "has been public"), `isPublished`
+/// whether it is visible now, `deletedAt` set while in the trash.
 model posts {
   id               String    @id @default(auto()) @map("_id") @db.ObjectId
   v                Int?      @map("__v")
@@ -24,18 +28,21 @@ model posts {
   bannerUrl        String?
   blogContent      String
   blogContentDelta String?
-  datePosted       DateTime  @db.Date
+  createdAt        DateTime
+  updatedAt        DateTime
+  publishedAt      DateTime?
+  deletedAt        DateTime?
   description      String
   imageheader      String?
   isBannerDark     Boolean?
   isFeatured       Boolean?
-  isPublished      Boolean?
-  link             String?
+  isPublished      Boolean
+  /// Current slug. The post id until the first manual save or publish.
+  link             String
+  /// Slugs this post had while it had been public; they redirect here.
+  previousLinks    String[]
   tags             String[]
   title            String
-  updatedAt        DateTime?
-  deleted          Boolean?
-  deletedAt        DateTime?
 }
 
 /// One server-side autosave slot per user per post. Only used for published

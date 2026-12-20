@@ -15,6 +15,7 @@ import PublishIcon from "@mui/icons-material/Publish";
 import UnpublishedIcon from "@mui/icons-material/Unpublished";
 import RestoreFromTrashIcon from "@mui/icons-material/RestoreFromTrash";
 import Link from "next/link";
+import { publicPostPath } from "@/lib/diary";
 import axios from "@/utils/axios";
 import { toast } from "react-toastify";
 
@@ -25,8 +26,8 @@ interface PostData {
     description?: string;
     tags: string[];
     isPublished: boolean;
-    deleted?: boolean;
-    datePosted: string;
+    deletedAt: string | null;
+    publishedAt: string | null;
     updatedAt?: string;
     bannerUrl?: string | null;
     link: string | null;
@@ -80,7 +81,7 @@ const PostsTable: React.FC<PostsTableProps> = ({
         try {
             await axios.patch(`/api/v1/posts/${id}`, {
                 id: id,
-                deleted: false,
+                op: "restore",
             });
             toast.success("Post restored!", {
                 position: "top-left",
@@ -162,7 +163,7 @@ const PostsTable: React.FC<PostsTableProps> = ({
                 header: "Status",
                 size: 120,
                 Cell: ({ row }) => {
-                    if (row.original.deleted) {
+                    if (row.original.deletedAt) {
                         return (
                             <Chip label="Deleted" color="error" size="small" />
                         );
@@ -186,12 +187,12 @@ const PostsTable: React.FC<PostsTableProps> = ({
                 ],
             },
             {
-                accessorKey: "datePosted",
+                accessorKey: "publishedAt",
                 header: "Date Created",
                 size: 150,
                 Cell: ({ row }) =>
-                    row.original.datePosted
-                        ? new Date(row.original.datePosted).toLocaleDateString(
+                    row.original.publishedAt
+                        ? new Date(row.original.publishedAt).toLocaleDateString(
                               "en-US",
                               {
                                   year: "numeric",
@@ -258,7 +259,7 @@ const PostsTable: React.FC<PostsTableProps> = ({
                 {row.original.isPublished && row.original.link && (
                     <Tooltip title="Open Post">
                         <Link
-                            href={`/post/${row.original.link}`}
+                            href={publicPostPath(row.original)}
                             rel="noopener noreferrer"
                             target="_blank"
                         >
@@ -279,7 +280,7 @@ const PostsTable: React.FC<PostsTableProps> = ({
                     </Link>
                 </Tooltip>
 
-                {!row.original.deleted && (
+                {!row.original.deletedAt && (
                     <Tooltip
                         title={
                             row.original.isPublished ? "Unpublish" : "Publish"
@@ -301,7 +302,7 @@ const PostsTable: React.FC<PostsTableProps> = ({
                     </Tooltip>
                 )}
 
-                {row.original.deleted ? (
+                {row.original.deletedAt ? (
                     <>
                         <Tooltip title="Restore from Trash">
                             <IconButton

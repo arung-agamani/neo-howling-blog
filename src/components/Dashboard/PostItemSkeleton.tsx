@@ -15,11 +15,10 @@ interface PostData {
     bannerUrl: string | null;
     isBannerDark: boolean | null;
     isPublished: boolean | null;
-    datePosted: Date;
+    publishedAt: Date | null;
     id: string;
     updatedAt?: Date;
-    deleted?: boolean;
-    deletedAt?: Date;
+    deletedAt: string | null;
 }
 
 const PostItemSkeleton: React.FC = () => {

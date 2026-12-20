@@ -4,6 +4,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Calendar, Tag, User } from "lucide-react";
 import { PostCardProps } from "./types";
 import PostRowActions from "./PostRowActions";
+import PostDiagnostics from "./PostDiagnostics";
 import PostStatusBadge from "./PostStatusBadge";
 import {
     formatDate,
@@ -39,6 +40,7 @@ export default function PostCard({
                             {post.title}
                         </h3>
                         <PostStatusBadge post={post} />
+                        <PostDiagnostics post={post} />
                     </div>
 
                     <p className="line-clamp-2 text-muted-foreground">
@@ -52,7 +54,9 @@ export default function PostCard({
                         </div>
                         <div className="flex items-center gap-1">
                             <Calendar className="h-3 w-3" />
-                            {formatDate(post.datePosted)}
+                            {post.publishedAt
+                                ? `Published ${formatDate(post.publishedAt)}`
+                                : `Created ${formatDate(post.createdAt)}`}
                         </div>
                         {post.tags && post.tags.length > 0 && (
                             <div className="flex items-center gap-1">

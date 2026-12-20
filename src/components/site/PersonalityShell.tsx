@@ -22,7 +22,7 @@ export default function PersonalityShell({ children }: PropsWithChildren) {
                             >
                                 <NextLink
                                     className="no-underline"
-                                    href="/v2"
+                                    href="/"
                                 >
                                     <Heading className="text-white text-center sm:text-left">
                                         Howling Blog --Reborn--

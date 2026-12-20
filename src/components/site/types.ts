@@ -6,7 +6,7 @@ export type SitePost = Pick<
     | "id"
     | "title"
     | "description"
-    | "datePosted"
+    | "publishedAt"
     | "blogContent"
     | "tags"
     | "author"

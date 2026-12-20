@@ -40,7 +40,7 @@ export interface PostRow extends Totals {
     postId: string | null;
     title: string;
     link: string | null;
-    datePosted: string | null;
+    publishedAt: string | null;
     deleted: boolean;
     tags: string[];
     /** Views since the post went up, not only in the period. */
@@ -96,7 +96,7 @@ export interface PostDetailReport extends RangeInfo {
         postId: string;
         title: string;
         link: string | null;
-        datePosted: string | null;
+        publishedAt: string | null;
         deleted: boolean;
         tags: string[];
     };

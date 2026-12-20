@@ -1,6 +1,11 @@
 import type { Prisma } from "@prisma/client";
 
-export const POST_SORT_FIELDS = ["date", "title", "updated"] as const;
+export const POST_SORT_FIELDS = [
+    "published",
+    "created",
+    "updated",
+    "title",
+] as const;
 export type PostSortField = (typeof POST_SORT_FIELDS)[number];
 
 export const POST_SORT_ORDERS = ["asc", "desc"] as const;
@@ -11,15 +16,24 @@ export interface PostSort {
     order: PostSortOrder;
 }
 
-/** The order every list used before sorting was configurable. */
-export const DEFAULT_POST_SORT: PostSort = { field: "date", order: "desc" };
+/** Public lists: newest publication first. */
+export const DEFAULT_POST_SORT: PostSort = { field: "published", order: "desc" };
 
-const PRISMA_FIELD: Record<PostSortField, "datePosted" | "title" | "updatedAt"> =
-    {
-        date: "datePosted",
-        title: "title",
-        updated: "updatedAt",
-    };
+/** Admin lists include drafts, which have no publish date yet. */
+export const ADMIN_DEFAULT_POST_SORT: PostSort = {
+    field: "created",
+    order: "desc",
+};
+
+const PRISMA_FIELD: Record<
+    PostSortField,
+    "publishedAt" | "createdAt" | "updatedAt" | "title"
+> = {
+    published: "publishedAt",
+    created: "createdAt",
+    updated: "updatedAt",
+    title: "title",
+};
 
 /** Unknown or missing values fall back to the default instead of failing. */
 export function parsePostSort(

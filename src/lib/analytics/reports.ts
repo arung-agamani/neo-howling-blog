@@ -8,6 +8,7 @@ import type {
     SourcesReport,
 } from "./types";
 import type { Prisma } from "@prisma/client";
+import { publicPostPath } from "@/lib/diary";
 import prisma from "@/utils/prisma";
 import { analyticsDay, analyticsTimeZone } from "./config";
 import {
@@ -165,8 +166,8 @@ async function loadSummary(range: DayRange, timeZone: string) {
 
 interface PostMeta {
     title: string;
-    link: string | null;
-    datePosted: Date;
+    link: string;
+    publishedAt: Date | null;
     deleted: boolean;
     tags: string[];
 }
@@ -179,8 +180,8 @@ async function loadPostMeta(ids: string[]): Promise<Map<string, PostMeta>> {
             id: true,
             title: true,
             link: true,
-            datePosted: true,
-            deleted: true,
+            publishedAt: true,
+            deletedAt: true,
             tags: true,
         },
     });
@@ -189,9 +190,9 @@ async function loadPostMeta(ids: string[]): Promise<Map<string, PostMeta>> {
             post.id,
             {
                 title: post.title,
-                link: post.link ?? null,
-                datePosted: post.datePosted,
-                deleted: post.deleted === true,
+                link: post.link,
+                publishedAt: post.publishedAt,
+                deleted: post.deletedAt !== null,
                 tags: post.tags,
             },
         ]),
@@ -215,7 +216,7 @@ async function labelPages(rows: Row[]): Promise<PageLabel[]> {
             kind: "post" as const,
             postId,
             title: post?.title ?? DELETED_POST_TITLE,
-            path: `/post/${post?.link ?? postId}`,
+            path: publicPostPath({ id: postId, link: post?.link, tags: post?.tags ?? [] }),
             deleted: !post || post.deleted,
         };
     });
@@ -361,7 +362,7 @@ export async function postsReport(rp: ResolvedPeriod): Promise<PostsReport> {
                 postId,
                 title: post?.title ?? DELETED_POST_TITLE,
                 link: post?.link ?? null,
-                datePosted: post?.datePosted.toISOString() ?? null,
+                publishedAt: post?.publishedAt?.toISOString() ?? null,
                 deleted: !post || post.deleted,
                 tags: post?.tags ?? [],
                 ...totals,
@@ -447,7 +448,7 @@ export async function postDetailReport(
             postId,
             title: post?.title ?? DELETED_POST_TITLE,
             link: post?.link ?? null,
-            datePosted: post?.datePosted.toISOString() ?? null,
+            publishedAt: post?.publishedAt?.toISOString() ?? null,
             deleted: !post || post.deleted,
             tags: post?.tags ?? [],
         },

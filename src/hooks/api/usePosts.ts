@@ -12,13 +12,14 @@ export interface Post {
     title: string;
     link: string;
     author?: string;
-    datePosted: string;
-    updatedAt?: string;
+    createdAt: string;
+    publishedAt: string | null;
+    updatedAt: string;
     description?: string;
     tags: string[];
     bannerUrl?: string;
     isPublished: boolean;
-    deleted?: boolean;
+    deletedAt: string | null;
     blogContent?: string;
     blogContentDelta?: string | null;
 }
@@ -74,7 +75,7 @@ export interface CreatePostPayload {
 
 export interface UpdatePostPayload extends Partial<CreatePostPayload> {
     id: string;
-    isPublished?: boolean;
+    link?: string;
 }
 
 // Query key factory for posts
@@ -293,7 +294,7 @@ export const useSetPostDeleted = () => {
         }) => {
             const response = await patch<{ success: boolean; data: Post }>(
                 `posts/${id}`,
-                { id, op: "update", deleted },
+                { id, op: deleted ? "trash" : "restore" },
             );
             return response.data;
         },

@@ -8,8 +8,10 @@ import {
 import {
     DeletePost,
     HardDeletePost,
+    RestorePost,
+    SetPostFeatured,
+    SetPostPublished,
     UpdatePost,
-    // UpdatePostSchema,
 } from "@/lib/Post";
 import type { UpdatePostSchema } from "@/lib/Post";
 import { hasAccess, withAccess } from "@/lib/v2auth";
@@ -21,9 +23,7 @@ const DeleteRequestParams = z.object({
 
 type DeleteRequestParams = z.infer<typeof DeleteRequestParams>;
 
-const opTypes = ["update", "publish", "feature"] as const;
-
-const _UpdatePostSchema = z.object({
+const updateFields = z.object({
     author: z.string().optional(),
     bannerUrl: z.string().optional(),
     blogContent: z.string().optional(),
@@ -32,14 +32,24 @@ const _UpdatePostSchema = z.object({
     title: z.string().optional(),
     link: z.string().optional(),
     tags: z.array(z.string()).optional(),
-    deleted: z.boolean().optional(),
-    isFeatured: z.boolean().optional(),
-    isPublished: z.boolean().optional(),
-
-    id: z.string(),
-    // op: z.enum(["update", "publish", "feature"]),
-    op: z.enum(opTypes),
 }) satisfies z.ZodType<UpdatePostSchema>;
+
+/** `update` is a manual save; the others change state, not content. */
+const PatchRequest = z.discriminatedUnion("op", [
+    updateFields.extend({ id: z.string(), op: z.literal("update") }),
+    z.object({
+        id: z.string(),
+        op: z.literal("publish"),
+        isPublished: z.boolean(),
+    }),
+    z.object({
+        id: z.string(),
+        op: z.literal("feature"),
+        isFeatured: z.boolean(),
+    }),
+    z.object({ id: z.string(), op: z.literal("trash") }),
+    z.object({ id: z.string(), op: z.literal("restore") }),
+]);
 
 export const dynamic = "force-dynamic";
 
@@ -57,14 +67,16 @@ export async function GET(
             blogContent: true,
             blogContentDelta: true,
             author: true,
-            datePosted: true,
+            createdAt: true,
             updatedAt: true,
+            publishedAt: true,
+            deletedAt: true,
             bannerUrl: true,
             description: true,
             tags: true,
             link: true,
+            previousLinks: true,
             isPublished: true,
-            deleted: true,
         },
     });
 
@@ -74,7 +86,7 @@ export async function GET(
 
     // Drafts and trashed posts are only readable by the people who edit them.
     if (
-        (!post.isPublished || post.deleted) &&
+        (!post.isPublished || post.deletedAt) &&
         !(await hasAccess(req, {
             roles: ["admin", "editor"],
             permission: "posts:read",
@@ -88,25 +100,36 @@ export async function GET(
 
 async function handlePatch(req: NextRequest) {
     const body = await req.json();
-    const validate = _UpdatePostSchema.safeParse(body);
+    const validate = PatchRequest.safeParse(body);
     if (!validate.success) return BadRequest({ errors: validate.error.issues });
 
-    const { id, op, ...payloadData } = validate.data;
-
-    if (!op || !id) return BadRequest();
-
+    const request = validate.data;
     let updateRes;
     try {
-        if (op === "update") {
-            updateRes = await UpdatePost(id, payloadData);
-        } else if (op === "feature") {
-            const { isFeatured } = payloadData;
-            updateRes = await UpdatePost(id, { isFeatured });
-        } else if (op === "publish") {
-            const { isPublished } = payloadData;
-            updateRes = await UpdatePost(id, { isPublished });
-        } else {
-            return BadRequest();
+        switch (request.op) {
+            case "update": {
+                const { id, op: _op, ...fields } = request;
+                updateRes = await UpdatePost(id, fields);
+                break;
+            }
+            case "publish":
+                updateRes = await SetPostPublished(
+                    request.id,
+                    request.isPublished,
+                );
+                break;
+            case "feature":
+                updateRes = await SetPostFeatured(
+                    request.id,
+                    request.isFeatured,
+                );
+                break;
+            case "trash":
+                updateRes = await DeletePost(request.id);
+                break;
+            case "restore":
+                updateRes = await RestorePost(request.id);
+                break;
         }
 
         if (!updateRes) return InternalServerError();

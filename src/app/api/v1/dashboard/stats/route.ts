@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/utils/prisma";
 import { withAccess } from "@/lib/v2auth";
+import { notTrashed } from "@/lib/postVisibility";
 
 export const dynamic = "force-dynamic";
 
@@ -13,20 +14,9 @@ async function handleGet(req: NextRequest) {
         });
 
         const recentPosts = await prisma.posts.findMany({
-            where: {
-                OR: [
-                    {
-                        deleted: {
-                            isSet: false,
-                        },
-                    },
-                    {
-                        deleted: false,
-                    },
-                ],
-            },
+            where: notTrashed,
             orderBy: {
-                datePosted: "desc",
+                createdAt: "desc",
             },
             take: 5,
             select: {
@@ -35,6 +25,7 @@ async function handleGet(req: NextRequest) {
                 description: true,
                 link: true,
                 isPublished: true,
+                tags: true,
             },
         });
 
@@ -51,19 +42,7 @@ async function handleGet(req: NextRequest) {
 
         const untaggedPosts = await prisma.posts.findMany({
             where: {
-                tags: {
-                    isEmpty: true,
-                },
-                OR: [
-                    {
-                        deleted: {
-                            isSet: false,
-                        },
-                    },
-                    {
-                        deleted: false,
-                    },
-                ],
+                AND: [{ tags: { isEmpty: true } }, notTrashed],
             },
             select: {
                 id: true,

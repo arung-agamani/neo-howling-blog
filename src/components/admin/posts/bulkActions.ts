@@ -4,14 +4,14 @@ import type { BulkPostAction, Post } from "./types";
 export function eligiblePosts(action: BulkPostAction, posts: Post[]): Post[] {
     switch (action) {
         case "publish":
-            return posts.filter((post) => !post.deleted && !post.isPublished);
+            return posts.filter((post) => !post.deletedAt && !post.isPublished);
         case "unpublish":
-            return posts.filter((post) => !post.deleted && post.isPublished);
+            return posts.filter((post) => !post.deletedAt && post.isPublished);
         case "trash":
-            return posts.filter((post) => !post.deleted);
+            return posts.filter((post) => !post.deletedAt);
         case "restore":
         case "purge":
-            return posts.filter((post) => post.deleted);
+            return posts.filter((post) => post.deletedAt);
     }
 }
 

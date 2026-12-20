@@ -2,6 +2,7 @@
 
 import axios from "@/utils/axios";
 import Link from "next/link";
+import { publicPostPath } from "@/lib/diary";
 import React, { useRef, useState } from "react";
 import { toast } from "react-toastify";
 import Card from "@mui/material/Card";
@@ -23,11 +24,10 @@ interface PostData {
     bannerUrl: string | null;
     isBannerDark: boolean | null;
     isPublished: boolean | null;
-    datePosted: Date;
+    publishedAt: Date | null;
     id: string;
     updatedAt?: Date;
-    deleted?: boolean;
-    deletedAt?: Date;
+    deletedAt: string | null;
 }
 
 interface Props {
@@ -165,7 +165,7 @@ const PostItem: React.FC<Props> = ({
             <CardActions disableSpacing className="align-bottom">
                 {post.isPublished && (
                     <Link
-                        href={`/post/${post.id}`}
+                        href={publicPostPath(post)}
                         rel="noopener noreferrer"
                         target="_blank"
                     >
@@ -190,7 +190,7 @@ const PostItem: React.FC<Props> = ({
                         </IconButton>
                     </Tooltip>
                 </Link>
-                {!post.deleted && (
+                {!post.deletedAt && (
                     <Tooltip title={post.isPublished ? "Unpublish" : "Publish"}>
                         <IconButton
                             size="small"
@@ -203,13 +203,13 @@ const PostItem: React.FC<Props> = ({
                 )}
                 <Tooltip
                     title={
-                        post.deleted ? "Delete Permanently" : "Move to Trash"
+                        post.deletedAt ? "Delete Permanently" : "Move to Trash"
                     }
                 >
                     <IconButton
                         size="small"
                         onClick={() => {
-                            if (post.deleted) {
+                            if (post.deletedAt) {
                                 hardDeleteHandler(post.id);
                             } else {
                                 deleteHandler(post.id);
@@ -223,14 +223,14 @@ const PostItem: React.FC<Props> = ({
                 <div className="flex-grow" />
                 <Chip
                     label={
-                        post.deleted
+                        post.deletedAt
                             ? "Deleted"
                             : post.isPublished
                               ? "Published"
                               : "Draft"
                     }
                     color={
-                        post.deleted
+                        post.deletedAt
                             ? "error"
                             : post.isPublished
                               ? "success"

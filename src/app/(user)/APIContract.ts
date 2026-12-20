@@ -4,12 +4,12 @@ export interface Post {
     author: string | null;
     link: string;
     bannerUrl: string | null;
-    datePosted: Date;
+    publishedAt: Date | null;
     description: string;
-    isPublished: boolean | null;
+    isPublished: boolean;
     tags: string[];
-    updatedAt: Date | null;
-    deleted: boolean | null;
+    updatedAt: Date;
+    deletedAt: Date | null;
 }
 
 export interface RecommendedPost {
@@ -17,8 +17,9 @@ export interface RecommendedPost {
     title: string;
     description: string;
     bannerUrl: string | null;
-    datePosted: Date;
+    publishedAt: Date | null;
     link: string;
+    tags: string[];
 }
 
 export interface PaginationMetadata {

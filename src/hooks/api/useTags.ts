@@ -90,7 +90,8 @@ export interface TagPostSummary {
     id: string;
     title: string;
     description?: string | null;
-    datePosted: string;
+    createdAt: string;
+    publishedAt: string | null;
     updatedAt?: string | null;
     isPublished: boolean;
     tags: string[];

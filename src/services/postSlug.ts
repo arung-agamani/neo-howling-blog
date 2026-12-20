@@ -10,9 +10,10 @@ export function normalizePostLink(input: string): string {
 }
 
 /**
- * Resolve a slug that no other post already claims, appending `-2`, `-3`, …
- * on collision. Uniqueness is enforced here rather than by a database index so
- * existing duplicates do not need a migration first.
+ * Resolve a slug that no other post claims, as its current slug or as an old
+ * one that still redirects to it, appending `-2`, `-3`, … on collision.
+ * Uniqueness is enforced here rather than by a database index so existing
+ * duplicates do not need a migration first.
  */
 export async function ensureUniqueLink(
     base: string,
@@ -24,7 +25,10 @@ export async function ensureUniqueLink(
         const candidate = attempt === 1 ? root : `${root}-${attempt}`;
         const existing = await prisma.posts.findFirst({
             where: {
-                link: candidate,
+                OR: [
+                    { link: candidate },
+                    { previousLinks: { has: candidate } },
+                ],
                 ...(excludeId ? { id: { not: excludeId } } : {}),
             },
             select: { id: true },

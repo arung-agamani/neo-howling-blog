@@ -11,7 +11,14 @@ import type { SitePost } from "./types";
 
 const BODY_ID = "post-body";
 
-export default function SimplePostView({ post }: { post: SitePost }) {
+export default function SimplePostView({
+    post,
+    diary = false,
+}: {
+    post: SitePost;
+    /** Diary entry: back to the diary, and more entries as related. */
+    diary?: boolean;
+}) {
     const minutes = readingMinutes(post.blogContent ?? "");
 
     return (
@@ -19,10 +26,10 @@ export default function SimplePostView({ post }: { post: SitePost }) {
             <PostViewTracker postId={post.id} />
             <div className="relative mx-auto max-w-[44rem]">
                 <Link
-                    href="/"
+                    href={diary ? "/diary" : "/"}
                     className="text-sm text-muted-foreground hover:text-foreground"
                 >
-                    ← All posts
+                    {diary ? "← Diary" : "← All posts"}
                 </Link>
                 <header className="mt-6 space-y-4">
                     <TagChips tags={post.tags} limit={3} />
@@ -40,7 +47,7 @@ export default function SimplePostView({ post }: { post: SitePost }) {
                                 {post.author}
                             </span>
                         )}
-                        <LocalDate date={post.datePosted} withTime />
+                        {post.publishedAt && <LocalDate date={post.publishedAt} withTime />}
                         <span>{minutes} min read</span>
                     </p>
                 </header>
@@ -67,7 +74,7 @@ export default function SimplePostView({ post }: { post: SitePost }) {
                 )}
             </div>
 
-            <SimpleRelatedPosts postId={post.id} tags={post.tags} />
+            <SimpleRelatedPosts postId={post.id} tags={post.tags} diary={diary} />
         </article>
     );
 }

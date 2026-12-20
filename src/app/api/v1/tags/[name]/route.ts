@@ -48,13 +48,14 @@ export async function GET(
                 id: true,
                 title: true,
                 description: true,
-                datePosted: true,
+                createdAt: true,
+                publishedAt: true,
                 updatedAt: true,
                 isPublished: true,
-                deleted: true,
+                deletedAt: true,
                 tags: true,
             },
-            orderBy: { datePosted: "desc" },
+            orderBy: { createdAt: "desc" },
         });
 
         // Get related tags (tags that often appear together with this tag)
@@ -79,16 +80,16 @@ export async function GET(
 
         // Calculate stats
         const publishedCount = posts.filter(
-            (p) => p.isPublished && !p.deleted,
+            (p) => p.isPublished && !p.deletedAt,
         ).length;
         const draftCount = posts.filter(
-            (p) => !p.isPublished && !p.deleted,
+            (p) => !p.isPublished && !p.deletedAt,
         ).length;
-        const deletedCount = posts.filter((p) => p.deleted).length;
+        const deletedCount = posts.filter((p) => p.deletedAt).length;
 
         const payload = {
             ...tag,
-            posts: posts.filter((p) => !p.deleted), // Exclude deleted posts from list
+            posts: posts.filter((p) => !p.deletedAt), // Exclude trashed posts from list
             relatedTags,
             stats: {
                 totalPosts: tag.count,

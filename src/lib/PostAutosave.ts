@@ -84,7 +84,7 @@ export async function AutosavePost(
 ): Promise<AutosaveResult> {
     const post = await prisma.posts.findUnique({ where: { id: postId } });
     if (!post) throw new AutosaveError("not_found", "Post not found");
-    if (post.deleted) {
+    if (post.deletedAt) {
         throw new AutosaveError("trashed", "Post is in the trash");
     }
 
@@ -98,7 +98,7 @@ export async function AutosavePost(
             return {
                 changed: false,
                 target: "post",
-                savedAt: post.updatedAt ?? now,
+                savedAt: post.updatedAt,
                 postUpdatedAt: post.updatedAt,
             };
         }
@@ -117,7 +117,7 @@ export async function AutosavePost(
         });
         await applyTagDiff(
             postId,
-            post.deleted ? [] : normalizeTags(post.tags),
+            normalizeTags(post.tags),
             tags,
         );
         return {

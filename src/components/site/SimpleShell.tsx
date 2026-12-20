@@ -38,6 +38,9 @@ export default function SimpleShell({ children }: PropsWithChildren) {
                         <Link href="/" className={NAV_LINK}>
                             Home
                         </Link>
+                        <Link href="/diary" className={NAV_LINK}>
+                            Diary
+                        </Link>
                         <Link href="/gallery" className={NAV_LINK}>
                             Gallery
                         </Link>

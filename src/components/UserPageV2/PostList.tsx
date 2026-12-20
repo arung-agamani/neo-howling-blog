@@ -1,6 +1,7 @@
 import { Post } from "@/app/(user)/APIContract";
 import startCase from "lodash.startcase";
 import Link from "@/components/UserPageV2/LoaderLink";
+import { publicPostPath } from "@/lib/diary";
 import React from "react";
 import { Heading, Lead, Small, Badge } from "../Typography";
 
@@ -70,7 +71,7 @@ const PostList: React.FC<Props> = ({ posts }) => {
                         <div className="flex-grow flex flex-col justify-center">
                             <Heading level={4} className="md:w-2/3">
                                 <Link
-                                    href={`/post/${post.link}`}
+                                    href={publicPostPath(post)}
                                     className="hover:underline"
                                 >
                                     {post.title}
@@ -83,7 +84,8 @@ const PostList: React.FC<Props> = ({ posts }) => {
                         <div className="flex-shrink-0">
                             <Small>
                                 Date Posted:{" "}
-                                {new Date(post.datePosted).toLocaleString("en")}
+                                {post.publishedAt &&
+                                    new Date(post.publishedAt).toLocaleString("en")}
                             </Small>
                             <div className="tags gap-x-4 flex mt-2 flex-wrap gap-y-2">
                                 {Array.from(new Set(post.tags)).map((tag) => (

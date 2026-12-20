@@ -5,15 +5,26 @@ import React, { useEffect, useCallback, useRef } from "react";
 import { ApiV1PaginatedResponse, Post } from "./APIContract";
 import PostList from "@/components/UserPageV2/PostList";
 import { useAtom } from "jotai";
-import { PostsStateAtom } from "@/components/UserPageV2/JotaiAtoms/PostAtom";
+import {
+    DiaryPostsStateAtom,
+    PostsStateAtom,
+} from "@/components/UserPageV2/JotaiAtoms/PostAtom";
 import PageReadySignal from "@/components/UserPageV2/PageReadySignal";
 import { usePreferences } from "./ThemeProvider";
 
-const PersonalityHome = () => {
-    const [postsState, setPostsState] = useAtom(PostsStateAtom);
+/**
+ * The personality post feed. `diary` lists only diary entries and ignores the
+ * "Show Diary Entries" preference, which only affects the home feed.
+ */
+const PersonalityHome = ({ diary = false }: { diary?: boolean }) => {
+    const [postsState, setPostsState] = useAtom(
+        diary ? DiaryPostsStateAtom : PostsStateAtom,
+    );
     const { showDiary } = usePreferences();
     const observerTarget = useRef<HTMLDivElement>(null);
-    const previousShowDiary = useRef<boolean | null>(null);
+    // Which entries the feed holds; a change refetches from page 1.
+    const feedKey = diary ? "diary" : `home:${showDiary}`;
+    const previousFeedKey = useRef<string | null>(null);
 
     const fetchPosts = useCallback(
         async (page: number, reset: boolean = false) => {
@@ -34,8 +45,9 @@ const PersonalityHome = () => {
                 const params = new URLSearchParams({
                     page: page.toString(),
                     pageSize: "10",
-                    includeDiary: showDiary.toString(),
                 });
+                if (diary) params.set("diaryOnly", "true");
+                else params.set("includeDiary", showDiary.toString());
 
                 const res = await fetch(`/api/v1/posts?${params.toString()}`);
                 const data = (await res.json()) as ApiV1PaginatedResponse<
@@ -69,14 +81,14 @@ const PersonalityHome = () => {
                 }));
             }
         },
-        [showDiary, setPostsState],
+        [diary, showDiary, setPostsState],
     );
 
-    // Initial fetch and refetch when showDiary changes
+    // Initial fetch, and refetch when the feed changes
     useEffect(() => {
         const shouldRefetch =
-            previousShowDiary.current !== null &&
-            previousShowDiary.current !== showDiary;
+            previousFeedKey.current !== null &&
+            previousFeedKey.current !== feedKey;
         const isInitialLoad =
             postsState.posts.length === 0 &&
             !postsState.error &&
@@ -86,9 +98,9 @@ const PersonalityHome = () => {
             fetchPosts(1, true);
         }
 
-        previousShowDiary.current = showDiary;
+        previousFeedKey.current = feedKey;
     }, [
-        showDiary,
+        feedKey,
         fetchPosts,
         postsState.posts.length,
         postsState.error,

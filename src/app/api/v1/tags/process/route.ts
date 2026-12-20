@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/utils/prisma";
 import { withAccess } from "@/lib/v2auth";
+import { notTrashed } from "@/lib/postVisibility";
 
 // POST /api/v1/tags/process (recalculate tags and optionally cleanup orphaned tags)
 async function handlePost(req: NextRequest) {
@@ -10,7 +11,7 @@ async function handlePost(req: NextRequest) {
 
         // Fetch all posts (including non-published for accurate tag counts)
         const posts = await prisma.posts.findMany({
-            select: { id: true, tags: true, deleted: true },
+            select: { id: true, tags: true, deletedAt: true },
         });
 
         // Create a map to store tag information
@@ -32,7 +33,7 @@ async function handlePost(req: NextRequest) {
                     };
                 }
 
-                if (post.deleted) {
+                if (post.deletedAt) {
                     tagMap[normalizedTag].deletedPosts.push(post.id);
                 } else {
                     tagMap[normalizedTag].count += 1;
@@ -180,7 +181,7 @@ async function handleGet() {
         const [totalTags, activeTags, totalPosts] = await Promise.all([
             prisma.tags.count(),
             prisma.tags.count({ where: { count: { gt: 0 } } }),
-            prisma.posts.count({ where: { deleted: false } }),
+            prisma.posts.count({ where: notTrashed }),
         ]);
 
         return NextResponse.json({

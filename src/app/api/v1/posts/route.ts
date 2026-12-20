@@ -8,7 +8,8 @@ import { CreatePost, CreatePostPayload } from "@/lib/Post";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { parsePostSort, postOrderBy } from "@/lib/postListSort";
-import { withoutDiary } from "@/lib/diary";
+import { onlyDiary, withoutDiary } from "@/lib/diary";
+import { notTrashed, publicPost, trashed } from "@/lib/postVisibility";
 import { hasAccess, withAccess } from "@/lib/v2auth";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,9 @@ const CreatePostSchema = z.object({
     bannerUrl: z.string().optional(),
     blogContent: z.string(),
     blogContentDelta: z.string().optional(),
-}) satisfies z.ZodType<CreatePostPayload>;
+    /** Created by autosave: keeps the id as a provisional slug. */
+    autosave: z.boolean().optional(),
+}) satisfies z.ZodType<CreatePostPayload & { autosave?: boolean }>;
 
 const POST_STATUSES = ["all", "published", "draft", "trash"] as const;
 
@@ -61,20 +64,17 @@ export async function GET(req: NextRequest) {
         if (tags.length === 0) {
             // get latest 5 posts if no tags
             const latestPosts = await prisma.posts.findMany({
-                where: {
-                    isPublished: true,
-                    deleted: false,
-                    id: { not: post.id },
-                },
+                where: { AND: [publicPost, { id: { not: post.id } }] },
                 take: 5,
-                orderBy: { datePosted: "desc" },
+                orderBy: { publishedAt: "desc" },
                 select: {
                     id: true,
                     title: true,
                     description: true,
                     bannerUrl: true,
-                    datePosted: true,
+                    publishedAt: true,
                     link: true,
+                    tags: true,
                 },
             });
             return NextResponse.json({
@@ -85,20 +85,22 @@ export async function GET(req: NextRequest) {
         }
         const relatedPosts = await prisma.posts.findMany({
             where: {
-                isPublished: true,
-                deleted: false,
-                id: { not: post.id },
-                tags: { hasSome: tags },
+                AND: [
+                    publicPost,
+                    { id: { not: post.id } },
+                    { tags: { hasSome: tags } },
+                ],
             },
             take: 5,
-            orderBy: { datePosted: "desc" },
+            orderBy: { publishedAt: "desc" },
             select: {
                 id: true,
                 title: true,
                 description: true,
                 bannerUrl: true,
-                datePosted: true,
+                publishedAt: true,
                 link: true,
+                tags: true,
             },
         });
         return NextResponse.json({
@@ -118,6 +120,7 @@ export async function GET(req: NextRequest) {
 
     // Filter parameters
     const includeDiary = searchParams.get("includeDiary") === "true";
+    const diaryOnly = searchParams.get("diaryOnly") === "true";
     const statusParam = searchParams.get("status") ?? "all";
     const requestedStatus = POST_STATUSES.includes(statusParam as PostStatus)
         ? (statusParam as PostStatus)
@@ -142,16 +145,24 @@ export async function GET(req: NextRequest) {
         .map((tag) => tag.trim().toLowerCase())
         .filter(Boolean);
 
-    // Public lists hide diary entries unless asked. Admin views pass
-    // includeDiary=true so every post stays manageable.
-    const baseFilter: Prisma.postsWhereInput = includeDiary ? {} : withoutDiary;
+    // Public lists hide diary entries unless asked; the diary feed passes
+    // diaryOnly=true. Admin views pass includeDiary=true so every post stays
+    // manageable.
+    const baseFilter: Prisma.postsWhereInput = diaryOnly
+        ? onlyDiary
+        : includeDiary
+          ? {}
+          : withoutDiary;
 
     const statusFilter = (value: PostStatus): Prisma.postsWhereInput => {
-        if (value === "trash") return { deleted: true };
-        const filter: Prisma.postsWhereInput = { deleted: { not: true } };
-        if (value === "published") filter.isPublished = true;
-        if (value === "draft") filter.isPublished = { not: true };
-        return filter;
+        if (value === "trash") return trashed;
+        if (value === "published") {
+            return { AND: [{ isPublished: true }, notTrashed] };
+        }
+        if (value === "draft") {
+            return { AND: [{ isPublished: false }, notTrashed] };
+        }
+        return notTrashed;
     };
 
     const filters: Prisma.postsWhereInput[] = [
@@ -200,13 +211,14 @@ export async function GET(req: NextRequest) {
                     title: true,
                     blogContent: false,
                     author: true,
-                    datePosted: true,
+                    createdAt: true,
                     updatedAt: true,
+                    publishedAt: true,
+                    deletedAt: true,
                     description: true,
                     tags: true,
                     bannerUrl: true,
                     isPublished: true,
-                    deleted: true,
                     link: true,
                 },
                 orderBy: postOrderBy(sort),
@@ -258,7 +270,8 @@ async function handlePost(req: NextRequest) {
             return BadRequest({ errors: validate.error.issues });
         }
 
-        const res = await CreatePost(validate.data);
+        const { autosave, ...payload } = validate.data;
+        const res = await CreatePost(payload, { autosave });
         if (res) {
             const { v, ...cres } = res;
             return NextResponse.json({

@@ -41,10 +41,10 @@ interface PostDetail {
     id: string;
     title: string;
     description?: string;
-    datePosted: string;
+    publishedAt: string | null;
     updatedAt?: string;
     isPublished: boolean;
-    deleted: boolean;
+    deletedAt: string | null;
     tags: string[];
 }
 
@@ -656,9 +656,9 @@ export default function TagDetailPage() {
                                                     variant="body2"
                                                     color="text.secondary"
                                                 >
-                                                    {new Date(
-                                                        post.datePosted,
-                                                    ).toLocaleDateString()}
+                                                    {post.publishedAt
+                                                        ? new Date(post.publishedAt).toLocaleDateString()
+                                                        : "Draft"}
                                                 </Typography>
                                             </TableCell>
                                             <TableCell>

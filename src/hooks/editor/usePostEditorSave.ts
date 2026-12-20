@@ -231,6 +231,9 @@ export function usePostEditorSave({
                     toast.error(data.message || "Could not update the post");
                     return false;
                 }
+                // Publishing names a post that still has its provisional slug.
+                const savedLink: string | undefined = data.data?.link;
+                if (savedLink) recordSavedSlug(savedLink);
                 setIsPublished(publish);
                 await invalidatePosts();
                 return true;
@@ -242,7 +245,7 @@ export function usePostEditorSave({
                 setIsPublishing(false);
             }
         },
-        [setIsPublished, invalidatePosts],
+        [setIsPublished, recordSavedSlug, invalidatePosts],
     );
 
     const handlePublish = useCallback(async () => {
@@ -293,6 +296,7 @@ export function usePostEditorSave({
                             body: JSON.stringify({
                                 author: currentUser.username,
                                 ...fields,
+                                autosave: true,
                             }),
                         });
                         if (!response.ok) return "failed";

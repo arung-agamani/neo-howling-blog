@@ -96,7 +96,7 @@ export default function AnalyticsPostsTable({ posts, period }: AnalyticsPostsTab
                                 {post.deleted ? (
                                     <Badge variant="outline">Deleted</Badge>
                                 ) : (
-                                    formatDate(post.datePosted)
+                                    formatDate(post.publishedAt)
                                 )}
                             </p>
                         </TableCell>

@@ -24,7 +24,7 @@ import type {
 } from "@/components/admin/posts/types";
 import { useBulkPostActions } from "@/components/admin/posts/useBulkPostActions";
 import { usePersistedChoice } from "@/hooks/usePersistedChoice";
-import { DEFAULT_POST_SORT, type PostSort } from "@/lib/postListSort";
+import { ADMIN_DEFAULT_POST_SORT, type PostSort } from "@/lib/postListSort";
 import PostsStats from "@/components/admin/posts/PostsStats";
 import PostsFilters from "@/components/admin/posts/PostsFilters";
 import PostsTable from "@/components/admin/posts/PostsTable";
@@ -56,7 +56,7 @@ export default function PostsPage() {
     const [searchInput, setSearchInput] = useState("");
     const [filterStatus, setFilterStatus] = useState<FilterStatus>("all");
     const [selectedTags, setSelectedTags] = useState<string[]>([]);
-    const [sort, setSort] = useState<PostSort>(DEFAULT_POST_SORT);
+    const [sort, setSort] = useState<PostSort>(ADMIN_DEFAULT_POST_SORT);
     const [page, setPage] = useState(1);
     const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
         new Set(),
